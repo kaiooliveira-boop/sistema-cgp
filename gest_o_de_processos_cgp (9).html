@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GESTÃO DE PROCESSOS - CGP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- SheetJS para importação direta de Excel (.xls / .xlsx / .csv) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            ifes: {
+              dark: '#1B4332',
+              mid: '#2D6A4F',
+              light: '#E9F5EE',
+              accent: '#40916C',
+              border: '#B7E4C7'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TELA DE CARREGAMENTO INICIAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[100] bg-ifes-dark flex flex-col items-center justify-center text-white">
+    <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center mb-4 animate-pulse">
+      <i data-lucide="building-2" class="w-8 h-8"></i>
+    </div>
+    <p class="text-lg font-bold tracking-wide">GESTÃO DE PROCESSOS - CGP</p>
+    <p class="text-xs text-emerald-200 mt-1">Conectando ao ambiente colaborativo...</p>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA DE LOGIN / CADASTRO                                              -->
+  <!-- ===================================================================== -->
+  <div id="authScreen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-ifes-dark via-ifes-mid to-emerald-900 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="bg-ifes-dark text-white px-6 py-6 text-center">
+        <div class="w-12 h-12 rounded-xl bg-white/15 mx-auto flex items-center justify-center mb-3">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-xl font-bold">GESTÃO DE PROCESSOS - CGP</h1>
+        <p class="text-xs text-emerald-200 mt-1">Acesso colaborativo para a equipe do setor</p>
+      </div>
+
+      <div class="p-6">
+        <div class="space-y-4">
+          <p class="text-sm text-slate-600 text-center">Ambiente pronto para uso em modo local com a base inicial do IFES carregada.</p>
+          <button onclick="enterLocalMode()" class="w-full py-2.5 px-4 bg-ifes-mid hover:bg-ifes-dark text-white font-bold rounded-xl shadow-sm transition">
+            Entrar no Sistema (ADMIN)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SHELL PRINCIPAL DO APLICATIVO                                         -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Backdrop mobile -->
+    <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 z-30 bg-slate-900/50 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-ifes-dark text-white">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+          </div>
+          <div class="leading-tight">
+            <p class="text-sm font-bold">CGP - IFES</p>
+            <p class="text-[10px] text-emerald-200">Gestão de Processos</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1 rounded hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <nav id="navMenu" class="p-3 space-y-1 flex-1 overflow-y-auto"></nav>
+      <div id="adminBackupBar" class="hidden p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+        Sincronização em tempo real ativa
+      </div>
+    </aside>
+
+    <!-- Conteúdo -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-ifes-dark text-white px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-20 shadow">
+        <div class="flex items-center gap-3">
+          <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg hover:bg-white/10">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="sectionTitle" class="text-base sm:text-lg font-bold leading-tight">Painel Geral</h2>
+            <p id="sectionSubtitle" class="text-[11px] text-emerald-200 hidden sm:block">Resumo consolidado em tempo real.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right hidden sm:block">
+            <p id="headerUserName" class="text-xs font-bold leading-tight">Administrador</p>
+            <span id="headerUserRole" class="inline-block text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-300 text-ifes-dark">ADMIN</span>
+          </div>
+          <button onclick="logoutUser()" class="px-3 py-1.5 text-xs font-semibold bg-white/10 hover:bg-white/20 rounded-lg">Sair</button>
+        </div>
+      </header>
+
+      <main class="p-4 sm:p-6 flex-1">
+        <div id="sectionActionContainer" class="flex flex-wrap items-center justify-end gap-2 mb-4"></div>
+        <div id="contentArea"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal de Formulário -->
+  <div id="formModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-ifes-dark text-white flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-base">Novo Registro</h3>
+        <button onclick="closeFormModal()" class="p-1 rounded hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="recordForm" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="editRecordId" />
+        <div id="formFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div id="liveCalcBox" class="hidden"></div>
+        <div id="workflowBox" class="hidden"></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeFormModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Exclusão -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Confirmar exclusão</h3>
+      <p class="text-sm text-slate-600">Tem certeza que deseja excluir este registro?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeDeleteModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Colar do Excel -->
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-ifes-dark">Colar dados do Excel</h3>
+        <button onclick="closePasteModal()" class="p-1 rounded hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <textarea id="pasteTextarea" rows="7" placeholder="Cole aqui as células copiadas do Excel (com cabeçalho: SIAPE, Nome, Lotação, Setor, Chefia)..." class="w-full p-3 text-xs border border-slate-300 rounded-xl font-mono"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closePasteModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+        <button onclick="processPasteData()" class="px-4 py-2 text-sm font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[120] space-y-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let app = null;
+    let auth = null;
+    let dbCloud = null;
+
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      const firebaseConfig = JSON.parse(__firebase_config);
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      dbCloud = getFirestore(app);
+    }
+
+    const colRef = (name) => collection(dbCloud, 'artifacts', appId, 'public', 'data', name);
+    const docRef = (name, id) => doc(dbCloud, 'artifacts', appId, 'public', 'data', name, id);
+
+    async function ensureUserProfile(user) {
+      const me = state.data.usuarios.find(u => u.id === user.uid);
+      if (me) {
+        state.profile = me;
+        return;
+      }
+      const profile = {
+        uid: user.uid,
+        nome: user.email ? user.email.split('@')[0] : 'Membro da Equipe',
+        email: user.email || '',
+        role: 'ADMIN'
+      };
+      state.profile = profile;
+      if (dbCloud) {
+        try {
+          await setDoc(docRef('usuarios', user.uid), profile, { merge: true });
+        } catch (err) {
+          console.error('Erro ao salvar perfil:', err);
+        }
+      }
+    }
+
+    const MOTIVOS = ['Férias', 'Licença', 'Recesso', 'Afastamento', 'Viagem a serviço', 'Outro'];
+    const WORKFLOW_STEPS = [
+      { key: 'recebido', label: 'Recebido no setor' },
+      { key: 'conferido', label: 'Conferido / Cálculo OK' },
+      { key: 'enviadoGabinete', label: 'Enviado p/ Gabinete', portaria: true },
+      { key: 'portariaEmitida', label: 'Portaria emitida', portaria: true },
+      { key: 'lancadoSiape', label: 'Lançado no SIAPE' }
+    ];
+    const ENTREGAS_PGD_2027 = [
+      {
+        titulo: 'Folha de pagamento fechada e homologada',
+        etiquetas: 'ALEX, KAIO, MARIANA',
+        meta: 6,
+        tipoMeta: 'Entrega Padrão',
+        descricao: 'Conferência, fechamento, validação de ocorrências e homologação mensal da folha de pagamento dos servidores no SIAPE.'
+      },
+      {
+        titulo: 'Resíduos remuneratórios pagos',
+        etiquetas: 'ALEX, KAIO, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Apuração, instrução, cálculo e pagamento de resíduos remuneratórios e diferenças salariais devidas aos servidores.'
+      },
+      {
+        titulo: 'Gestão de Professores substitutos realizada',
+        etiquetas: 'KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Realização de procedimentos administrativos relacionados à contratação e à gestão de professores substitutos, incluindo análise documental, abertura e instrução de processos, elaboração de atos administrativos, registros nos sistemas institucionais e acompanhamento da vida contratual, incluindo termos aditivos.'
+      },
+      {
+        titulo: 'Gestão de estagiários realizada',
+        etiquetas: 'MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Procedimentos administrativos relacionados à contratação e à gestão de estagiários, incluindo análise documental, termos de compromisso, registros nos sistemas institucionais, termos aditivos e recessos.'
+      },
+      {
+        titulo: 'Licenças para capacitação concedidas',
+        etiquetas: 'ALEX, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução, análise e acompanhamento de processos de licença para capacitação, incluindo conferência da documentação, análise dos requisitos, registros nos sistemas e acompanhamento dos períodos de afastamento.'
+      },
+      {
+        titulo: 'Auxílios e licenças concedidos e acompanhados',
+        etiquetas: 'ALEX',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise, instrução e processamento de solicitações de auxílios aos servidores, determinações judiciais e prestação de contas mensal do auxílio-transporte, registros e implementação em folha de pagamento.'
+      },
+      {
+        titulo: 'Ingresso, movimentação e vacância de servidores efetivos implementados',
+        etiquetas: 'ALEX, KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Execução de procedimentos relativos a ingresso, remoção, redistribuição, localizações de exercícios e vacância de servidores efetivos, com registro nos sistemas.'
+      },
+      {
+        titulo: 'Designações, nomeações, dispensas e exonerações de chefia implementadas',
+        etiquetas: 'KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução, análise e registro de atos de designação, dispensa, exoneração, incluindo cadastro de chefias titulares no SIAPE e no SIGRH, cálculos para pagamento e acompanhamento dos processos.'
+      },
+      {
+        titulo: 'Substituições de chefia implementadas',
+        etiquetas: 'ALEX, KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução, análise e processamento de substituições de chefias, incluindo a realização de cálculos para pagamento de substituição, elaboração e registro dos atos necessários e acompanhamento dos processos.'
+      },
+      {
+        titulo: 'Exercícios anteriores liquidados',
+        etiquetas: 'ALEX',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução de processos e encaminhamento para pagamento de valores referentes a exercícios anteriores e acompanhamento de processos pendentes de liquidação.'
+      },
+      {
+        titulo: 'TRI/ADS para ações de desenvolvimento de curta duração concedidos e acompanhados',
+        etiquetas: 'MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise, instrução e concessão de solicitações de TRI e ADS vinculadas a ações de desenvolvimento de curta duração, em conformidade com o PDP do IFES.'
+      },
+      {
+        titulo: 'TRI/ADS e afastamentos integrais para stricto sensu concedidos e acompanhados',
+        etiquetas: 'MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise, instrução e concessão de solicitações de TRI, ADS e afastamentos integrais vinculados a cursos de pós-graduação stricto sensu, incluindo análise das prestações de contas semestrais.'
+      },
+      {
+        titulo: 'Gestão de aposentadorias e pensões realizada',
+        etiquetas: 'KAIO, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução, análise e acompanhamento de processos de aposentadoria, pensão, abono de permanência e averbação de tempo de serviço, com registros nos sistemas institucionais.'
+      },
+      {
+        titulo: 'Gestão de férias de servidores realizada',
+        etiquetas: 'ALEX, KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise e atendimento de ofícios e demandas relacionadas às férias de servidores, incluindo cadastro, homologação, cancelamento, interrupção e demais ajustes necessários.'
+      },
+      {
+        titulo: 'Assentamentos funcionais atualizados',
+        etiquetas: 'ALEX, KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Arquivamento de processos concluídos e atualização dos assentamentos funcionais dos servidores.'
+      },
+      {
+        titulo: 'Acompanhamento de estágio probatório realizado',
+        etiquetas: 'KAIO, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Acompanhamento, instrução e processamento das avaliações de estágio probatório dos servidores, com orientação às chefias, controle de prazos e registros nos sistemas.'
+      },
+      {
+        titulo: 'Reposições ao erário implementadas',
+        etiquetas: 'ALEX, KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Apuração, instrução e acompanhamento de processos de reposição ao erário, conforme normativos institucionais e registros nos sistemas.'
+      },
+      {
+        titulo: 'Progressões implementadas',
+        etiquetas: 'ALEX, KAIO, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Instrução e acompanhamento de processos de progressão (por mérito, funcional, aceleração), incluindo controle das avaliações, análise dos requisitos e lançamento em folha.'
+      },
+      {
+        titulo: 'Indícios, diligências, Fala.br, auditorias e demandas judiciais atendidos',
+        etiquetas: 'KAIO',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Atendimento a indícios, diligências, auditorias e demandas judiciais provenientes de órgãos de controle interno e externo (CGU, TCU, AGU).'
+      },
+      {
+        titulo: 'Processos seletivos realizados',
+        etiquetas: 'ALEX, KAIO, MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Planejamento, instrução e execução de atividades relacionadas aos editais de professor substituto do Cefor, afastamento stricto sensu, estagiários e outros editais demandados à CGP.'
+      },
+      {
+        titulo: 'Atualizações cadastrais realizadas',
+        etiquetas: 'ALEX',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise de requerimentos de atualização cadastral.'
+      },
+      {
+        titulo: 'IQ, RT e RSC implementados',
+        etiquetas: 'MARIANA',
+        meta: 100,
+        tipoMeta: 'Meta Percentual',
+        descricao: 'Análise, instrução e acompanhamento de processos de Incentivo à Qualificação (IQ), Retribuição por Titulação (RT) e Reconhecimento de Saberes e Competências (RSC), com implementação em folha.'
+      },
+      {
+        titulo: 'PDP 2027 da Reitoria Elaborado',
+        etiquetas: 'KAIO, MARIANA',
+        meta: 1,
+        tipoMeta: 'Entrega Padrão',
+        descricao: 'Cadastro das informações do Plano de Desenvolvimento de Pessoas (PDP) 2027 da Reitoria no sistema institucional.'
+      },
+      {
+        titulo: 'NÃO VINCULADAS A ENTREGA',
+        etiquetas: 'EQUIPE',
+        meta: 0,
+        tipoMeta: 'Entrega Padrão',
+        descricao: 'Outros lançamentos em folha, atividades emergenciais não previstas, reuniões, treinamentos e atividades externas.'
+      }
+    ];
+    // Base inicial IFES completa (embutida a partir dos PDFs oficiais)
+    const INITIAL_SEED = {
+      valores: [
+        { codigo: 'CD-01', valor: 13331.78, descricao: 'Cargo de Direção - Nível 1' },
+        { codigo: 'CD-02', valor: 10083.80, descricao: 'Cargo de Direção - Nível 2' },
+        { codigo: 'CD-03', valor: 7374.97, descricao: 'Cargo de Direção - Nível 3' },
+        { codigo: 'CD-04', valor: 4989.43, descricao: 'Cargo de Direção - Nível 4' },
+        { codigo: 'FG-01', valor: 1263.32, descricao: 'Função Gratificada - Nível 1' },
+        { codigo: 'FG-02', valor: 849.91, descricao: 'Função Gratificada - Nível 2' },
+        { codigo: 'FG-04', valor: 321.77, descricao: 'Função Gratificada - Nível 4' },
+        { codigo: 'FG-05', valor: 261.10, descricao: 'Função Gratificada - Nível 5' },
+        { codigo: 'FCC', valor: 1273.25, descricao: 'Função Comissionada de Coordenação de Curso' }
+      ],
+      setores: [
+        { setor: 'Reitoria', chefia: 'ADRIANA PIONTTKOVSKY BARCELLOS', funcao: 'CD-01', superior: 'Reitoria' },
+        { setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA', funcao: 'CD-04', superior: 'Reitoria' },
+        { setor: 'Auditoria Interna', chefia: 'CINTIA PETRI', funcao: 'CD-04', superior: 'Reitoria' },
+        { setor: 'Procuradoria Federal', chefia: 'ESTEVAO SANTIAGO PIZOL DA SILVA', funcao: 'CD-03', superior: 'Reitoria' },
+        { setor: 'Ouvidoria', chefia: 'ALESSANDRO GONCALVES DE ASSIS', funcao: 'CD-04', superior: 'Reitoria' },
+        { setor: 'Secretaria da PROEN', chefia: 'CRISTIANA APARECIDA REIMANN DO NASCIMENTO', funcao: 'FG-01', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Diretoria de Ensino Técnico', chefia: 'AUGUSTO CESAR MACHADO RAMOS', funcao: 'CD-03', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Diretoria de Graduação', chefia: 'ELIZABETE GERLANIA CARON SANDRINI', funcao: 'CD-03', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Diretoria de Assuntos Estudantis', chefia: 'FERNANDA DOS SANTOS NOGUEIRA', funcao: 'CD-03', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Coordenadoria-Geral de Assuntos Acadêmicos', chefia: 'THAIZ DIAS DE AZEVEDO BARCELLOS', funcao: 'FG-01', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Assessoria Pedagógica do Gabinete da PROEN', chefia: '', funcao: '', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Assessoria Pedagógica da Diretoria de Ensino Técnico', chefia: '', funcao: '', superior: 'Diretoria de Ensino Técnico' },
+        { setor: 'Assessoria Pedagógica da Diretoria de Graduação', chefia: '', funcao: '', superior: 'Diretoria de Graduação' },
+        { setor: 'Assessoria Pedagógica da Diretoria de Assuntos Estudantis', chefia: '', funcao: '', superior: 'Diretoria de Assuntos Estudantis' },
+        { setor: 'Assessoria de Alimentação e Nutrição', chefia: 'KARINA ALVES DE CASTRO PINTO', funcao: 'FG-01', superior: 'Diretoria de Assuntos Estudantis' },
+        { setor: 'Assessoria de Inclusão e Diversidade', chefia: 'GABRIELA CORREA DA SILVA PEREIRA', funcao: 'FG-01', superior: 'Diretoria de Assuntos Estudantis' },
+        { setor: 'Diretoria de Pesquisa', chefia: 'GABRIEL DOMINGOS CARVALHO', funcao: 'CD-03', superior: 'Pró-Reitoria de Pesquisa e Pós-Graduação' },
+        { setor: 'Diretoria de Pós-Graduação', chefia: 'DANIELLE PIONTKOVSKY', funcao: 'CD-03', superior: 'Pró-Reitoria de Pesquisa e Pós-Graduação' },
+        { setor: 'Secretaria da PRPPG', chefia: 'PAULA MARA COSTA DE ARAUJO', funcao: 'FG-01', superior: 'Pró-Reitoria de Pesquisa e Pós-Graduação' },
+        { setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA', funcao: 'CD-03', superior: 'Pró-Reitoria de Extensão' },
+        { setor: 'Diretoria de Extensão Tecnológica', chefia: 'LUCAS POUBEL TIMM DO CARMO', funcao: 'CD-03', superior: 'Pró-Reitoria de Extensão' },
+        { setor: 'Agência de Inovação do Ifes', chefia: '', funcao: '', superior: 'Diretoria de Extensão Tecnológica' },
+        { setor: 'Editora do Ifes', chefia: '', funcao: '', superior: 'Pró-Reitoria de Pesquisa e Pós-Graduação' },
+        { setor: 'Secretaria da PROEX', chefia: '', funcao: '', superior: 'Pró-Reitoria de Extensão' },
+        { setor: 'Secretaria de Cultura e Difusão', chefia: '', funcao: '', superior: 'Pró-Reitoria de Extensão' },
+        { setor: 'Diretoria de Administração', chefia: 'FELIX TRAGINO SOTELE', funcao: 'CD-03', superior: 'Pró-Reitoria de Administração e Orçamento' },
+        { setor: 'Diretoria de Orçamento e Finanças', chefia: 'KAMILLA BERARDINELLI SCARPINI', funcao: 'CD-03', superior: 'Pró-Reitoria de Administração e Orçamento' },
+        { setor: 'Secretaria da PROAD', chefia: 'LETICIA TAPIAS SCARDUA', funcao: 'FG-01', superior: 'Pró-Reitoria de Administração e Orçamento' },
+        { setor: 'Coordenadoria de Licitação e Compras', chefia: 'SIVAL ROQUE TOREZANI', funcao: 'FG-01', superior: 'Diretoria de Administração' },
+        { setor: 'Coordenadoria de Gestão de Contratos', chefia: 'PATRICIA GUIMARAES PINTO', funcao: 'FG-02', superior: 'Diretoria de Administração' },
+        { setor: 'Coordenadoria-Geral de Execução Financeira e Orçamentária', chefia: 'ZENILDO MARIANO DEL PIERO', funcao: 'FG-01', superior: 'Diretoria de Orçamento e Finanças' },
+        { setor: 'Diretoria de Planejamento', chefia: 'WELLINGTON MACHADO LUCENA', funcao: 'CD-03', superior: 'Pró-Reitoria de Desenvolvimento Institucional' },
+        { setor: 'Secretaria da PRODI', chefia: 'JANE DA ROCHA COSTA', funcao: 'FG-01', superior: 'Pró-Reitoria de Desenvolvimento Institucional' },
+        { setor: 'Procuradoria Educacional Institucional', chefia: 'MORAMEY REGATTIERI DE SOUZA', funcao: 'CD-04', superior: 'Pró-Reitoria de Ensino' },
+        { setor: 'Assessoria de Legislação e Normas de Pessoal', chefia: 'LAUDINEIA PEREIRA TONON', funcao: 'FG-02', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Coordenadoria de Cadastro de Pessoas', chefia: 'FABRICIO RAMOS DOS SANTOS', funcao: 'FG-01', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Coordenadoria de Gestão de Pessoas', chefia: 'KAIO FERNANDES DE OLIVEIRA', funcao: 'CD-04', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Gerência de Recursos Institucionais do Polo de Inovação', chefia: 'AFRANIO CONCEICAO MARTINS', funcao: 'FG-02', superior: 'Polo de Inovação' },
+        { setor: 'Polo de Inovação', chefia: 'EMANUELE CATARINA DA SILVA OLIVEIRA', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Central de Serviços', chefia: '', funcao: '', superior: 'Coordenadoria Geral de Governança de TI' },
+        { setor: 'Coordenadoria Geral de Governança de TI', chefia: 'SABRINA SIQUEIRA PANCERI', funcao: 'FG-01', superior: 'Diretoria de Tecnologia da informação' },
+        { setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO', funcao: 'FG-01', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Gerencia de Processos e Projetos', chefia: 'ANDERSON PEREIRA MARTINS', funcao: 'FG-02', superior: 'Polo de Inovação' },
+        { setor: 'Pró-Reitoria de Extensão', chefia: 'ANDERSON ROZENO BOZZETTI BATISTA', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Pró-Reitoria de Ensino', chefia: 'SANANDREIA TOREZANI PERINNI', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: 'EGLON RHUAN SALAZAR GUIMARAES', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Pró-Reitoria de Pesquisa e Pós-Graduação', chefia: 'MAIRA MACIEL MATTOS DE OLIVEIRA', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Pró-Reitoria de Administração e Orçamento', chefia: 'LEANDRO BITTI SANTA ANNA', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Coordenadoria de Materiais e Patrimônio', chefia: 'BRUNO TARDIN FRANCISCHETO', funcao: 'FG-02', superior: 'Diretoria de Administração' },
+        { setor: 'Secretaria do Conselho Superior', chefia: 'CAMILA DALFIOR GOMES', funcao: 'FG-01', superior: 'Gabinete da Reitoria' },
+        { setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR', funcao: 'CD-04', superior: 'Diretoria de Planejamento' },
+        { setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL', funcao: 'CD-04', superior: 'Reitoria' },
+        { setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: 'FERNANDO FELIX AMORIM', funcao: 'FG-01', superior: 'Diretoria de Tecnologia da informação' },
+        { setor: 'Coordenadoria Geral de Contabilidade e Controle', chefia: 'EDILENE BONELA DOS SANTOS', funcao: 'CD-04', superior: 'Diretoria de Orçamento e Finanças' },
+        { setor: 'Diretoria de Planejamento e Negócios', chefia: 'DEISE MENEZES SANTOS', funcao: 'CD-04', superior: 'Polo de Inovação' },
+        { setor: 'Coordenadoria de Pagamento de Pessoas', chefia: 'EBENEZER LOPES FERREIRA', funcao: 'FG-01', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Diretoria de Gestão de Pessoas', chefia: 'EDVALDO MARTINS DE MELO', funcao: 'CD-03', superior: 'Pró-Reitoria de Desenvolvimento Institucional' },
+        { setor: 'Coordenadoria Geral de Ações de Extensão', chefia: 'FLAVIA NASCIMENTO RIBEIRO', funcao: 'FG-01', superior: 'Pró-Reitoria de Extensão' },
+        { setor: 'Diretoria Executiva', chefia: 'FÁBIO LYRIO DOS SANTOS', funcao: 'CD-03', superior: 'Reitoria' },
+        { setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '', funcao: '', superior: 'Diretoria de Tecnologia da informação' },
+        { setor: 'Assessoria de Relações Internacionais', chefia: 'FLAVIA DUARTE FERRAZ SAMPAIO', funcao: 'FG-01', superior: 'Reitoria' },
+        { setor: 'Coordenadoria de Seleção e Desenvolvimento de Pessoas', chefia: 'GILSON CEZAR ALVES DA COSTA', funcao: 'FG-01', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Secretaria Administrativa', chefia: 'HENARA SIMOES COLA HOLZ', funcao: 'FG-01', superior: 'Gabinete da Reitoria' },
+        { setor: 'Corregedoria', chefia: 'STEFANY SALINO MOSCHEM CARDOSO', funcao: 'CD-03', superior: 'Reitoria' },
+        { setor: 'Diretoria de Tecnologia da informação', chefia: 'LUCILA PETRUCIA PICOLI DORRIGO', funcao: 'FG-01', superior: 'Pró-Reitoria de Desenvolvimento Institucional' },
+        { setor: 'Coordenadoria Juridica', chefia: 'JOSE APARECIDO BUFFON', funcao: 'FG-02', superior: 'Procuradoria Federal' },
+        { setor: 'Coordenadoria Administrativa da Procuradoria Federal', chefia: 'MARCELA FREITAS SCOTA ROVETTA', funcao: 'FG-04', superior: 'Diretoria de Gestão de Pessoas' },
+        { setor: 'Coordenadoria de Transportes', chefia: '', funcao: '', superior: 'Diretoria de Administração' },
+        { setor: 'Coordenadoria de Controle Externo', chefia: 'SILVIA GIOVANELLI SANDRINI', funcao: 'FG-05', superior: 'Reitoria' },
+        { setor: 'Campus Pedro Canário', chefia: 'ELOANA COSTA DE MORAIS', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Campus Laranja da Terra', chefia: 'MESSENAS MIRANDA ROCHA', funcao: 'CD-02', superior: 'Reitoria' },
+        { setor: 'Centro de Referência em Formação e Educação a Distância', chefia: 'ALINE FREITAS DA SILVA DE CARVALHO', funcao: 'CD-03', superior: 'Reitoria' },
+        { setor: 'Gabinete do Cefor', chefia: 'ROSINEA MANZINI DE SOUZA', funcao: 'FG-02', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS', funcao: 'CD-04', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Coordenadoria Geral de Pesquisa e Extensão', chefia: '', funcao: '', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY', funcao: 'FG-02', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '', funcao: '', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Coordenadoria Geral de Administração', chefia: 'TALITA GUIMARAES VIDAL', funcao: 'FG-01', superior: 'Centro de Referência em Formação e Educação a Distância' },
+        { setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN', funcao: 'FG-04', superior: 'Coordenadoria Geral de Ensino' },
+        { setor: 'Coordenadoria de Biblioteca', chefia: 'VIVIANE BESSA LOPES ALVARENGA', funcao: 'FG-04', superior: 'Coordenadoria Geral de Ensino' },
+        { setor: 'Coordenadoria do Curso de Técnico em Multimeios Didáticos', chefia: 'JOSINO LUCINDO MENDES JUNIOR', funcao: 'FCC', superior: 'Coordenadoria Geral de Ensino' }
+      ],
+      servidores: [
+        // CEFOR (54 servidores)
+        { siape: '1458261', nome: 'ALESSANDRO POLETO OLIVEIRA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2036150', nome: 'ALEX SANDRO SILVA RODRIGUES', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Pesquisa e Extensão', chefia: '' },
+        { siape: '1625196', nome: 'ALINE FREITAS DA SILVA DE CARVALHO', lotacao: 'CEFOR', setor: 'Centro de Referência em Formação e Educação a Distância', chefia: '' },
+        { siape: '1642683', nome: 'ALINE PINTO AMORIM', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1944391', nome: 'ANDREIA CRISTINA CARVALHO CAO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1433154', nome: 'ANDROMEDA GORETTI DE MENEZES CAMPOS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: '' },
+        { siape: '2287614', nome: 'ANGELICA FERNANDA RIBEIRO ANDRADE', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Pesquisa e Extensão', chefia: '' },
+        { siape: '2497394', nome: 'BRUNO PORTO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2497813', nome: 'CAMILA REIS DOS SANTOS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2193522', nome: 'CLARA MARQUES BODART', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1309586', nome: 'CRISTINA MOTA DAMASCENO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1306171', nome: 'DANIELLI VEIGA CARNEIRO SONDERMANN', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2089798', nome: 'DARLAN MACHADO PINTO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1416040', nome: 'DENNIS CAZELI FERREIRA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Pesquisa e Extensão', chefia: '' },
+        { siape: '1895894', nome: 'DULCILEIA MARCHESI COSTA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2173712', nome: 'EDGAR ALVARENGA SIMOES', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2090055', nome: 'EDUARDO MOURA DA SILVA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '' },
+        { siape: '2258948', nome: 'ELIANA FIRMINO BURGARELLI', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1541741', nome: 'ELTON VINICIUS SILVA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1740223', nome: 'ESTHER ORTLIEB FARIA DE ALMEIDA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2450210', nome: 'FERNANDA CRISTINA TOSO DE ASSIS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1698419', nome: 'GIOVANA DEWES MUNARI', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2075004', nome: 'GLAUCINEI PIZZOL', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2076640', nome: 'JOAO PAULO SANTOS', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN' },
+        { siape: '3493046', nome: 'JORGYAN RIBEIRO PINTO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '' },
+        { siape: '1422795', nome: 'JOSE MARIO COSTA JUNIOR', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2342000', nome: 'JOSINO LUCINDO MENDES JUNIOR', lotacao: 'CEFOR', setor: 'Coordenadoria do Curso de Técnico em Multimeios Didáticos', chefia: '' },
+        { siape: '1576707', nome: 'JULIANA CRISTINA DA SILVA CASSARO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '2164355', nome: 'LARISSY ALVES COTONHOTO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2039832', nome: 'LAUDILENE MARCIA EBANI', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN' },
+        { siape: '1938509', nome: 'LIDIANE LEITE VASCONCELOS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1567431', nome: 'LUCIANA GOMES FERREIRA SILVA', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN' },
+        { siape: '1583886', nome: 'LUCIANE FERREIRA LACERDA', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN' },
+        { siape: '1929105', nome: 'LUCIANO RODRIGUES VALIN', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: '' },
+        { siape: '2044543', nome: 'MARCIA GONCALVES DE OLIVEIRA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Pesquisa e Extensão', chefia: '' },
+        { siape: '1917673', nome: 'MARCOS VINICIUS FORECCHI ACCIOLY', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: '' },
+        { siape: '1419435', nome: 'MARIANA BIANCUCCI APOLINARIO BARBOSA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '2056875', nome: 'MARIELLA BERGER ANDRADE', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '345524', nome: 'MARIZE LYRA SILVA PASSOS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1068851', nome: 'MICHELE SILVA DA MATA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1679784', nome: 'MONIA LAVRA VIGNATI', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '2166634', nome: 'PHILIPE DOMINGOS', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1771294', nome: 'ROBERTA DE SOUSA ALMEIDA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1418757', nome: 'ROSINEA MANZINI DE SOUZA', lotacao: 'CEFOR', setor: 'Gabinete do Cefor', chefia: '' },
+        { siape: '1277611', nome: 'RUTINELLI DA PENHA FAVERO SILVA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1449724', nome: 'SAYMON CASTRO DE SOUZA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '' },
+        { siape: '1761692', nome: 'SERGIO SANT ANNA DE SA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '' },
+        { siape: '1564754', nome: 'SIMONI PEREIRA DAS POSSES', lotacao: 'CEFOR', setor: 'Secretaria Acadêmica', chefia: 'LUCIANO RODRIGUES VALIN' },
+        { siape: '1793688', nome: 'TALITA GUIMARAES VIDAL', lotacao: 'CEFOR', setor: 'Secretaria Administrativa', chefia: 'HENARA SIMOES COLA HOLZ' },
+        { siape: '1681841', nome: 'TIAGO CORRENTE SOUZA', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologias Educacionais', chefia: 'MARCOS VINICIUS FORECCHI ACCIOLY' },
+        { siape: '1265538', nome: 'VANESSA BATTESTIN', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        { siape: '1735211', nome: 'VITO RODRIGUES FRANZOSI', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Tecnologia da Informação', chefia: '' },
+        { siape: '1920084', nome: 'VIVIANE BESSA LOPES ALVARENGA', lotacao: 'CEFOR', setor: 'Coordenadoria de Biblioteca', chefia: 'VIVIANE BESSA LOPES ALVARENGA' },
+        { siape: '1212575', nome: 'YVINA PAVAN BALDO', lotacao: 'CEFOR', setor: 'Coordenadoria Geral de Ensino', chefia: 'ANDROMEDA GORETTI DE MENEZES CAMPOS' },
+        // REITORIA (183 servidores)
+        { siape: '2518409', nome: 'ABDO DIAS DA SILVA NETO', lotacao: 'REITORIA', setor: 'Auditoria Interna', chefia: 'CINTIA PETRI' },
+        { siape: '2844857', nome: 'ADRIANA PIONTTKOVSKY BARCELLOS', lotacao: 'CAMPUS STA', setor: 'Reitoria', chefia: '' },
+        { siape: '1853955', nome: 'AFRANIO CONCEICAO MARTINS', lotacao: 'REITORIA', setor: 'Gerência de Recursos Institucionais do Polo de Inovação', chefia: '' },
+        { siape: '3483886', nome: 'ALDRIN DOMINGUES FRICKS RICARDO', lotacao: 'REITORIA', setor: 'Central de Serviços', chefia: '' },
+        { siape: '1827743', nome: 'ALESSANDRO GONCALVES DE ASSIS', lotacao: 'REITORIA', setor: 'Ouvidoria', chefia: '' },
+        { siape: '2827796', nome: 'ALEX GOLFFETTO DA VEIGA', lotacao: 'REITORIA', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA' },
+        { siape: '1856387', nome: 'ALEX SILVA GARCIA', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Pessoas', chefia: 'KAIO FERNANDES DE OLIVEIRA' },
+        { siape: '1600761', nome: 'ALEXANDRE BARBOSA DE SOUZA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Governança de TI', chefia: 'SABRINA SIQUEIRA PANCERI' },
+        { siape: '1627638', nome: 'ALINE BEATRIZ MUCELLINI', lotacao: 'REITORIA', setor: 'Agência de Inovação do Ifes', chefia: '' },
+        { siape: '1629913', nome: 'ALVARO DE SOUZA ROCHA', lotacao: 'ANISTIADO', setor: 'Diretoria de Pesquisa', chefia: 'GABRIEL DOMINGOS CARVALHO' },
+        { siape: '1004280', nome: 'AMANDA APARECIDA SANTOS MENDES', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1921104', nome: 'ANDERSON PEREIRA MARTINS', lotacao: 'REITORIA', setor: 'Gerencia de Processos e Projetos', chefia: '' },
+        { siape: '3613435', nome: 'ANDERSON ROZENO BOZZETTI BATISTA', lotacao: 'CAMPUS NOV', setor: 'Pró-Reitoria de Extensão', chefia: '' },
+        { siape: '1653483', nome: 'ANDRE DOS SANTOS SAMPAIO', lotacao: 'REITORIA', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA' },
+        { siape: '3040203', nome: 'ANDRE MATOS GUIMARAES DE MAGALHAES', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Contratos', chefia: 'PATRICIA GUIMARAES PINTO' },
+        { siape: '1655364', nome: 'ANDRESSA FREIRE RAMOS COUTO', lotacao: 'REITORIA', setor: 'Secretaria da PROEX', chefia: '' },
+        { siape: '1547304', nome: 'ANDRESSA GUIMARAES DE OLIVEIRA ALBINO', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Contratos', chefia: 'PATRICIA GUIMARAES PINTO' },
+        { siape: '1831520', nome: 'AUGUSTO CESAR MACHADO RAMOS', lotacao: 'CAMPUS SER', setor: 'Diretoria de Ensino Técnico', chefia: '' },
+        { siape: '3123269', nome: 'BRUNO PASSAMANI MACHADO', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '2177127', nome: 'BRUNO TARDIN FRANCISCHETO', lotacao: 'REITORIA', setor: 'Coordenadoria de Materiais e Patrimônio', chefia: '' },
+        { siape: '3003502', nome: 'CAMILA DALFIOR GOMES', lotacao: 'REITORIA', setor: 'Secretaria do Conselho Superior', chefia: '' },
+        { siape: '1599107', nome: 'CANDIDO DE JESUS LOVATTI', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Pesquisa e Pós-Graduação', chefia: 'MAIRA MACIEL MATTOS DE OLIVEIRA' },
+        { siape: '1918668', nome: 'CARLA IGREJA CAMPOS ROSSETO', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: '' },
+        { siape: '2135121', nome: 'CARLOS ANTONIO DE SOUSA JUNIOR', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '1912835', nome: 'CARLOS EDUARDO VIDAL', lotacao: 'REITORIA', setor: 'Coordenadoria-Geral de Execução Financeira e Orçamentária', chefia: 'ZENILDO MARIANO DEL PIERO' },
+        { siape: '2738528', nome: 'CARLOS HENRIQUE MORELLATO', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '2394618', nome: 'CAROLINE ARAUJO COSTA NARDOTO', lotacao: 'REITORIA', setor: 'Assessoria Pedagógica do Gabinete da PROEN', chefia: '' },
+        { siape: '1321574', nome: 'CHARLENE CORTELETTI ANGELI', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Ensino', chefia: 'SANANDREIA TOREZANI PERINNI' },
+        { siape: '1653755', nome: 'CHARLES VIEIRA DO NASCIMENTO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: 'FERNANDO FELIX AMORIM' },
+        { siape: '1078070', nome: 'CINTIA PETRI', lotacao: 'REITORIA', setor: 'Auditoria Interna', chefia: '' },
+        { siape: '1846781', nome: 'CLAUBER NASCIMENTO DA SILVA', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '1384350', nome: 'CLAUDIA CORDEIRO', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1897414', nome: 'CONSTANTINO GABRIEL BUTERI NETO', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '1659352', nome: 'CRISTIANA APARECIDA REIMANN DO NASCIMENTO', lotacao: 'REITORIA', setor: 'Secretaria da PROEN', chefia: '' },
+        { siape: '1663075', nome: 'CRISTIANO TITO MELADO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Contabilidade e Controle', chefia: 'EDILENE BONELA DOS SANTOS' },
+        { siape: '1798825', nome: 'CYBELE BARBOSA BRAHIM', lotacao: 'CAMPUS GUA', setor: 'Pró-Reitoria de Ensino', chefia: 'SANANDREIA TOREZANI PERINNI' },
+        { siape: '1600870', nome: 'DANIELLE PIONTKOVSKY', lotacao: 'CAMPUS ITA', setor: 'Diretoria de Pós-Graduação', chefia: '' },
+        { siape: '1914146', nome: 'DEISE MENEZES SANTOS', lotacao: 'REITORIA', setor: 'Diretoria de Planejamento e Negócios', chefia: '' },
+        { siape: '1932743', nome: 'DIONNES BRUNO JESUINO BENTO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: 'FERNANDO FELIX AMORIM' },
+        { siape: '2315237', nome: 'EBENEZER LOPES FERREIRA', lotacao: 'REITORIA', setor: 'Coordenadoria de Pagamento de Pessoas', chefia: '' },
+        { siape: '1854271', nome: 'EDILENE BONELA DOS SANTOS', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Contabilidade e Controle', chefia: '' },
+        { siape: '2422712', nome: 'EDVALDO MARTINS DE MELO', lotacao: 'CAMPUS IBA', setor: 'Diretoria de Gestão de Pessoas', chefia: '' },
+        { siape: '1872101', nome: 'EGLON RHUAN SALAZAR GUIMARAES', lotacao: 'CAMPUS IBA', setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: '' },
+        { siape: '1788152', nome: 'ELIANE DENES ROCHA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Ações de Extensão', chefia: 'FLAVIA NASCIMENTO RIBEIRO' },
+        { siape: '1847806', nome: 'ELIZABETE GERLANIA CARON SANDRINI', lotacao: 'CAMPUS COL', setor: 'Diretoria de Graduação', chefia: '' },
+        { siape: '2142701', nome: 'ELIZABETH SCHNEIDER MOTTA', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Pesquisa e Pós-Graduação', chefia: 'MAIRA MACIEL MATTOS DE OLIVEIRA' },
+        { siape: '2078674', nome: 'ERICA SIGNORELLI FERREIRA', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '1380362', nome: 'ESTEVAO SANTIAGO PIZOL DA SILVA', lotacao: 'CEDIDO', setor: 'Procuradoria Federal', chefia: '' },
+        { siape: '1948317', nome: 'FABIANA SANTANA MINCHIO LOUREN', lotacao: 'REITORIA', setor: 'Coordenadoria de Cadastro de Pessoas', chefia: 'FABRICIO RAMOS DOS SANTOS' },
+        { siape: '1228029', nome: 'FÁBIO LYRIO DOS SANTOS', lotacao: 'CAMPUS ITA', setor: 'Diretoria Executiva', chefia: '' },
+        { siape: '3052552', nome: 'FABRICIO RAMOS DOS SANTOS', lotacao: 'REITORIA', setor: 'Coordenadoria de Cadastro de Pessoas', chefia: '' },
+        { siape: '1794357', nome: 'FATIMIH DA EIRA CARREIRO', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '2394619', nome: 'FELIPE DA COSTA BARCELLOS', lotacao: 'REITORIA', setor: 'Coordenadoria-Geral de Assuntos Acadêmicos', chefia: 'THAIZ DIAS DE AZEVEDO BARCELLOS' },
+        { siape: '1920162', nome: 'FELIPE FERRARI PADILHA', lotacao: 'REITORIA', setor: 'Diretoria de Pós-Graduação', chefia: 'DANIELLE PIONTKOVSKY' },
+        { siape: '2157933', nome: 'FELIX LUIZ ZANETTI', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '1551993', nome: 'FELIX TRAGINO SOTELE', lotacao: 'CAMPUS LIN', setor: 'Diretoria de Administração', chefia: '' },
+        { siape: '1218915', nome: 'FERNANDA DOS SANTOS NOGUEIRA', lotacao: 'CAMPUS VIT', setor: 'Diretoria de Assuntos Estudantis', chefia: '' },
+        { siape: '1669575', nome: 'FERNANDO FELIX AMORIM', lotacao: 'CAMPUS VIT', setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: '' },
+        { siape: '2053922', nome: 'FLAVIA CARPANEDO MONTEIRO', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '3911365', nome: 'FLAVIA DUARTE FERRAZ SAMPAIO', lotacao: 'CEDIDO', setor: 'Assessoria de Relações Internacionais', chefia: '' },
+        { siape: '1630240', nome: 'FLAVIA NASCIMENTO RIBEIRO', lotacao: 'CAMPUS ITA', setor: 'Coordenadoria Geral de Ações de Extensão', chefia: '' },
+        { siape: '1876916', nome: 'GABRIEL ADOLFO GOMES POTIN', lotacao: 'REITORIA', setor: 'Diretoria de Extensão Tecnológica', chefia: 'LUCAS POUBEL TIMM DO CARMO' },
+        { siape: '2174318', nome: 'GABRIEL AGUIAR VALADAO', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '2821609', nome: 'GABRIEL DOMINGOS CARVALHO', lotacao: 'CAMPUS STA', setor: 'Diretoria de Pesquisa', chefia: '' },
+        { siape: '1682435', nome: 'GABRIEL DOS ANJOS COSTA VILA REAL', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '1547073', nome: 'GABRIELA CORREA DA SILVA PEREIRA', lotacao: 'REITORIA', setor: 'Diretoria de Assuntos Estudantis', chefia: 'FERNANDA DOS SANTOS NOGUEIRA' },
+        { siape: '1284878', nome: 'GABRIELA PINTO DE MOURA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '2031080', nome: 'GELIANI ALVES DE ARAUJO RAASCH', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '1348828', nome: 'GELINTON PABLO MARIANO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: 'FERNANDO FELIX AMORIM' },
+        { siape: '3116150', nome: 'GILSON CEZAR ALVES DA COSTA', lotacao: 'REITORIA', setor: 'Coordenadoria de Seleção e Desenvolvimento de Pessoas', chefia: '' },
+        { siape: '2323898', nome: 'GISELY RAULINO VIEIRA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Ações de Extensão', chefia: 'FLAVIA NASCIMENTO RIBEIRO' },
+        { siape: '2277381', nome: 'GISSELY KEILA POTRATZ CAUS', lotacao: 'REITORIA', setor: 'Coordenadoria de Protocolo e Arquivos - VIT', chefia: '' },
+        { siape: '1698113', nome: 'GRACIELI DE FREITAS', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Contabilidade e Controle', chefia: 'EDILENE BONELA DOS SANTOS' },
+        { siape: '1993500', nome: 'GRAZIANI MENDONCA PEIXOTO', lotacao: 'REITORIA', setor: 'Diretoria de Administração e Planejamento - VVL', chefia: '' },
+        { siape: '1813896', nome: 'GUILHERME AUGUSTO DA SILVA SOUZA', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: 'EGLON RHUAN SALAZAR GUIMARAES' },
+        { siape: '5864066', nome: 'GUILHERME MARQUES FIOROT', lotacao: 'REITORIA', setor: 'Diretoria de Planejamento', chefia: 'WELLINGTON MACHADO LUCENA' },
+        { siape: '2424095', nome: 'HENARA SIMOES COLA HOLZ', lotacao: 'REITORIA', setor: 'Secretaria Administrativa', chefia: '' },
+        { siape: '1934736', nome: 'HEVERTON PEREIRA DA CONCEICAO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '1785100', nome: 'HILBERT SERGIO DE ANDRADE', lotacao: 'REITORIA', setor: 'Corregedoria', chefia: 'STEFANY SALINO MOSCHEM CARDOSO' },
+        { siape: '1677146', nome: 'HUMBERTO HENRIQUE RAMOS BROTTO', lotacao: 'REITORIA', setor: 'Diretoria de Extensão Tecnológica', chefia: 'LUCAS POUBEL TIMM DO CARMO' },
+        { siape: '2052310', nome: 'IGNEZ BRIGIDA DE OLIVEIRA PINA', lotacao: 'REITORIA', setor: 'Diretoria de Assuntos Estudantis', chefia: 'FERNANDA DOS SANTOS NOGUEIRA' },
+        { siape: '270581', nome: 'IRINEIA ALVES GRAMACHO', lotacao: 'CAMPUS VIT', setor: 'Coordenadoria-Geral de Execução Financeira e Orçamentária', chefia: 'ZENILDO MARIANO DEL PIERO' },
+        { siape: '1059087', nome: 'IZABEL ELIANI ZUCOLOTO', lotacao: 'REITORIA', setor: 'Coordenadoria de Seleção e Desenvolvimento de Pessoas', chefia: 'GILSON CEZAR ALVES DA COSTA' },
+        { siape: '1848846', nome: 'JACKSON DO PRADO RAFALSKI', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Ações de Extensão', chefia: 'FLAVIA NASCIMENTO RIBEIRO' },
+        { siape: '1822267', nome: 'JANDA TAMARA DE SOUSA', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: 'EGLON RHUAN SALAZAR GUIMARAES' },
+        { siape: '270523', nome: 'JANE DA ROCHA COSTA', lotacao: 'CAMPUS VIT', setor: 'Secretaria da PRODI', chefia: '' },
+        { siape: '1806901', nome: 'JEISA DA ROCHA COSTA', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '1953780', nome: 'JETINA DOS SANTOS ALMEIDA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Governança de TI', chefia: 'SABRINA SIQUEIRA PANCERI' },
+        { siape: '2659184', nome: 'JOAO MARCOS MARETO CALADO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '1914730', nome: 'JOAO PAULO DO CARMO', lotacao: 'REITORIA', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA' },
+        { siape: '1969819', nome: 'JOAO VITOR QUINTAS BALLA', lotacao: 'REITORIA', setor: 'Diretoria de Tecnologia da informação', chefia: 'LUCILA PETRUCIA PICOLI DORRIGO' },
+        { siape: '1592226', nome: 'JOHNATHAN DEZAN VAGO', lotacao: 'REITORIA', setor: 'Diretoria de Tecnologia da informação', chefia: 'LUCILA PETRUCIA PICOLI DORRIGO' },
+        { siape: '1785303', nome: 'JORDANO RIBEIRO CELESTRINI', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '6270645', nome: 'JOSE APARECIDO BUFFON', lotacao: 'CEDIDO', setor: 'Coordenadoria Juridica', chefia: '' },
+        { siape: '3009074', nome: 'JOSSIANE DOS SANTOS BRITO', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '3030020', nome: 'KAIO FERNANDES DE OLIVEIRA', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Pessoas', chefia: '' },
+        { siape: '2415123', nome: 'KAMILLA BERARDINELLI SCARPINI', lotacao: 'REITORIA', setor: 'Diretoria de Orçamento e Finanças', chefia: '' },
+        { siape: '1761423', nome: 'KARINA ALVES DE CASTRO PINTO', lotacao: 'REITORIA', setor: 'Assessoria de Alimentação e Nutrição', chefia: '' },
+        { siape: '2756276', nome: 'KATIA ALINY GOES DE ALMEIDA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '2293171', nome: 'LAIS MIRANDA MORO', lotacao: 'REITORIA', setor: 'Coordenadoria de Seleção e Desenvolvimento de Pessoas', chefia: 'GILSON CEZAR ALVES DA COSTA' },
+        { siape: '2171234', nome: 'LARA RIOS BUENO', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '2394468', nome: 'LAUDINEIA PEREIRA TONON', lotacao: 'REITORIA', setor: 'Assessoria de Legislação e Normas de Pessoal', chefia: '' },
+        { siape: '1897359', nome: 'LEANDRO AMARAL KLEIN', lotacao: 'REITORIA', setor: 'Diretoria de Planejamento', chefia: 'WELLINGTON MACHADO LUCENA' },
+        { siape: '1585493', nome: 'LEANDRO BITTI SANTA ANNA', lotacao: 'CAMPUS ARA', setor: 'Pró-Reitoria de Administração e Orçamento', chefia: '' },
+        { siape: '1656540', nome: 'LEANDRO VIANNA SILVA SOUZA', lotacao: 'REITORIA', setor: 'Diretoria de Extensão Tecnológica', chefia: 'LUCAS POUBEL TIMM DO CARMO' },
+        { siape: '2132007', nome: 'LEONARDO LOPES DE OLIVEIRA', lotacao: 'REITORIA', setor: 'Secretaria de Cultura e Difusão', chefia: '' },
+        { siape: '2394425', nome: 'LEONARDO NUNES DOMINGOS', lotacao: 'REITORIA', setor: 'Assessoria Pedagógica do Gabinete da PROEN', chefia: '' },
+        { siape: '1567461', nome: 'LEONARDO RIZZO SCARPINI DOS SANTOS', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Governança de TI', chefia: 'SABRINA SIQUEIRA PANCERI' },
+        { siape: '3123093', nome: 'LETICIA TAPIAS SCARDUA', lotacao: 'REITORIA', setor: 'Secretaria da PROAD', chefia: '' },
+        { siape: '2922612', nome: 'LISSIA PIGNATON GARCIA', lotacao: 'REITORIA', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA' },
+        { siape: '2417426', nome: 'LUCAS POUBEL TIMM DO CARMO', lotacao: 'CAMPUS CAI', setor: 'Diretoria de Extensão Tecnológica', chefia: '' },
+        { siape: '2917581', nome: 'LUCIANA BARONI DE OLIVEIRA', lotacao: 'REITORIA', setor: 'Diretoria de Gestão de Pessoas', chefia: 'EDVALDO MARTINS DE MELO' },
+        { siape: '1494750', nome: 'LUCILA PETRUCIA PICOLI DORRIGO', lotacao: 'REITORIA', setor: 'Diretoria de Tecnologia da informação', chefia: '' },
+        { siape: '1660854', nome: 'MAIRA MACIEL MATTOS DE OLIVEIRA', lotacao: 'CAMPUS VNI', setor: 'Pró-Reitoria de Pesquisa e Pós-Graduação', chefia: '' },
+        { siape: '2315656', nome: 'MARCELA FREITAS SCOTA ROVETTA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Governança de Pessoas', chefia: '' },
+        { siape: '2483023', nome: 'MARCELO CAMILO PEDRA', lotacao: 'CEDIDO', setor: 'Assessoria de Relações Internacionais', chefia: 'FLAVIA DUARTE FERRAZ SAMPAIO' },
+        { siape: '1277996', nome: 'MARCELO QUEIROZ SCHIMIDT', lotacao: 'CAMPUS VIT', setor: 'Polo de Inovação', chefia: 'EMANUELE CATARINA DA SILVA OLIVEIRA' },
+        { siape: '1200518', nome: 'MARCIO MARTINS CALIL', lotacao: 'REITORIA', setor: 'Polo de Inovação', chefia: 'EMANUELE CATARINA DA SILVA OLIVEIRA' },
+        { siape: '2164636', nome: 'MARCIO TIETZ MONTEIRO', lotacao: 'REITORIA', setor: 'Diretoria de Pós-Graduação', chefia: 'DANIELLE PIONTKOVSKY' },
+        { siape: '2078852', nome: 'MARCOS ANTONIO GUMIERO', lotacao: 'REITORIA', setor: 'Central de Serviços', chefia: '' },
+        { siape: '2321346', nome: 'MARCUS VINICIUS QUEIROZ ROCHA', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1033835', nome: 'MARIA APARECIDA SANDOVAL NOGUEIRA MARCARI', lotacao: 'REITORIA', setor: 'Coordenadoria de Cadastro de Pessoas', chefia: 'FABRICIO RAMOS DOS SANTOS' },
+        { siape: '270662', nome: 'MARIA DO CARMO CONOPCA', lotacao: 'CAMPUS VIT', setor: 'Procuradoria Federal', chefia: 'ESTEVAO SANTIAGO PIZOL DA SILVA' },
+        { siape: '1291815', nome: 'MARIA DOROTEA DOS SANTOS SILVA', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Ensino', chefia: 'SANANDREIA TOREZANI PERINNI' },
+        { siape: '270525', nome: 'MARIA PAULA DE CARVALHO DELMAESTRO', lotacao: 'CAMPUS VIT', setor: 'Agência de Inovação do Ifes', chefia: '' },
+        { siape: '3416428', nome: 'MARIANA FERRAO BITTENCOURT', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Pessoas', chefia: 'KAIO FERNANDES DE OLIVEIRA' },
+        { siape: '1802876', nome: 'MARILIA RUY SANTANA', lotacao: 'REITORIA', setor: 'Coordenadoria de Pagamento de Pessoas', chefia: 'EBENEZER LOPES FERREIRA' },
+        { siape: '3334217', nome: 'MARTON URIEL MATTEDE CALVE', lotacao: 'REITORIA', setor: 'Secretaria da PROAD', chefia: 'LETICIA TAPIAS SCARDUA' },
+        { siape: '3479222', nome: 'MATHEUS BARBOSA DA SILVA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '3502321', nome: 'MATHEUS SILVEIRA DE ALMEIDA RODRIGUES', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: 'EGLON RHUAN SALAZAR GUIMARAES' },
+        { siape: '2060360', nome: 'MIRIAN CARDOSO DE REZENDE', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1126921', nome: 'MORAMEY REGATTIERI DE SOUZA', lotacao: 'CAMPUS VIT', setor: 'Procuradoria Educacional Institucional', chefia: '' },
+        { siape: '1823446', nome: 'NATHALIA POLONI CABRAL', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '1769079', nome: 'NICIANE ESTEVAO CASTRO', lotacao: 'REITORIA', setor: 'Secretaria de Cultura e Difusão', chefia: '' },
+        { siape: '2325598', nome: 'NILSEIA PUPPIN', lotacao: 'CEDIDO', setor: 'Assessoria Pedagógica do Gabinete da PROEN', chefia: '' },
+        { siape: '2327503', nome: 'PATRICIA GUIMARAES PINTO', lotacao: 'REITORIA', setor: 'Coordenadoria de Gestão de Contratos', chefia: '' },
+        { siape: '2277396', nome: 'PATRICIA SIQUEIRA DOS SANTOS FERREIRA', lotacao: 'REITORIA', setor: 'Coordenadoria de Protocolo e Arquivos - VIT', chefia: '' },
+        { siape: '1546429', nome: 'PAULA MARA COSTA DE ARAUJO', lotacao: 'REITORIA', setor: 'Secretaria da PRPPG', chefia: '' },
+        { siape: '270527', nome: 'PAULO SERGIO SUBTIL MARCHESI', lotacao: 'REITORIA', setor: 'Coordenadoria de Transportes', chefia: '' },
+        { siape: '1915751', nome: 'PIETRA BORCHARDT', lotacao: 'REITORIA', setor: 'Assessoria de Comunicação Social', chefia: 'NATALIA POLONI CABRAL' },
+        { siape: '1914634', nome: 'PRISCILA LOPES ROLDI AZEVEDO', lotacao: 'REITORIA', setor: 'Assessoria de Inclusão e Diversidade', chefia: 'GABRIELA CORREA DA SILVA PEREIRA' },
+        { siape: '2133759', nome: 'RAFAEL BARBOSA MARIANO', lotacao: 'REITORIA', setor: 'Auditoria Interna', chefia: 'CINTIA PETRI' },
+        { siape: '3331563', nome: 'RAFAELA SALOMEA DE OLIVEIRA ARAKI ENDLICH', lotacao: 'REITORIA', setor: 'Coordenadoria de Cadastro de Pessoas', chefia: 'FABRICIO RAMOS DOS SANTOS' },
+        { siape: '1547964', nome: 'REGIANE TEODORO DO AMARAL', lotacao: 'REITORIA', setor: 'Coordenadoria-Geral de Assuntos Acadêmicos', chefia: 'THAIZ DIAS DE AZEVEDO BARCELLOS' },
+        { siape: '1803995', nome: 'REGINA FUNDAO DE FARIA RANGEL', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '1848120', nome: 'RENAN COSMO', lotacao: 'REITORIA', setor: 'Diretoria de Pesquisa', chefia: 'GABRIEL DOMINGOS CARVALHO' },
+        { siape: '1191884', nome: 'RENATA GANDRA DE MELO', lotacao: 'REITORIA', setor: 'Diretoria de Pós-Graduação', chefia: 'DANIELLE PIONTKOVSKY' },
+        { siape: '1916830', nome: 'RENATA SOUZA REIMAO DE MELO', lotacao: 'REITORIA', setor: 'Diretoria de Pós-Graduação', chefia: 'DANIELLE PIONTKOVSKY' },
+        { siape: '1808670', nome: 'RENATA VENTURIM BERNARDINO', lotacao: 'REITORIA', setor: 'Diretoria de Pesquisa', chefia: 'GABRIEL DOMINGOS CARVALHO' },
+        { siape: '2545560', nome: 'RENATO CHAVES OLIVEIRA', lotacao: 'CAMPUS CSE', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: '' },
+        { siape: '1654399', nome: 'RENATO DE ANGELI FERREIRA BASTOS', lotacao: 'REITORIA', setor: 'Coordenadoria de Licitação e Compras', chefia: 'SIVAL ROQUE TOREZANI' },
+        { siape: '2142847', nome: 'ROBERTO VIEIRA JUNIOR', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: '' },
+        { siape: '1885774', nome: 'ROBSON SCHIMIDT SILVA PEREIRA', lotacao: 'REITORIA', setor: 'Auditoria Interna', chefia: 'CINTIA PETRI' },
+        { siape: '1937726', nome: 'ROBSON SILVA RIBEIRO', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '1790958', nome: 'RODOLPHO DA CRUZ RANGEL', lotacao: 'REITORIA', setor: 'Diretoria de Extensão Tecnológica', chefia: 'LUCAS POUBEL TIMM DO CARMO' },
+        { siape: '1802417', nome: 'RODRIGO AMARAL MONTEIRO', lotacao: 'REITORIA', setor: 'Coordenadoria de Transportes', chefia: '' },
+        { siape: '1661858', nome: 'ROGERIO ANTUNES MATOS', lotacao: 'REITORIA', setor: 'Central de Serviços', chefia: '' },
+        { siape: '1914126', nome: 'ROSANA PUTON', lotacao: 'REITORIA', setor: 'Coordenadoria-Geral de Assuntos Acadêmicos', chefia: 'THAIZ DIAS DE AZEVEDO BARCELLOS' },
+        { siape: '1791065', nome: 'ROVENA NETO SUAVE', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '1853783', nome: 'SABRINA SIQUEIRA PANCERI', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Governança de TI', chefia: '' },
+        { siape: '1441534', nome: 'SANANDREIA TOREZANI PERINNI', lotacao: 'CAMPUS STA', setor: 'Pró-Reitoria de Ensino', chefia: '' },
+        { siape: '1969057', nome: 'SANDRA GONCALO PEREIRA', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1003557', nome: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA', lotacao: 'CAMPUS VIT', setor: 'Gabinete da Reitoria', chefia: '' },
+        { siape: '3671561', nome: 'SILVIA GIOVANELLI SANDRINI', lotacao: 'REITORIA', setor: 'Coordenadoria de Controle Externo', chefia: 'SILVIA GIOVANELLI SANDRINI' },
+        { siape: '1845445', nome: 'SILVIO JOSE DE ALENCAR', lotacao: 'REITORIA', setor: 'Coordenadoria de Comunicação Social e Eventos - VVL', chefia: '' },
+        { siape: '50087', nome: 'SIVAL ROQUE TOREZANI', lotacao: 'REITORIA', setor: 'Coordenadoria de Licitação e Compras', chefia: '' },
+        { siape: '1682849', nome: 'STEFANO TERCI GASPERAZZO', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Infraestrutura de TI e Telecomunicações', chefia: 'FERNANDO FELIX AMORIM' },
+        { siape: '1207369', nome: 'STEFANY SALINO MOSCHEM CARDOSO', lotacao: 'REITORIA', setor: 'Corregedoria', chefia: '' },
+        { siape: '2394349', nome: 'STEPHAN LOPES CARVALHO', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Desenvolvimento Institucional', chefia: 'EGLON RHUAN SALAZAR GUIMARAES' },
+        { siape: '3338280', nome: 'THAIANI CANDOTTE MENDONCA DE MOURA', lotacao: 'REITORIA', setor: 'Diretoria de Gestão de Pessoas', chefia: 'EDVALDO MARTINS DE MELO' },
+        { siape: '2106987', nome: 'THAIS ROSARIO DA SILVEIRA', lotacao: 'REITORIA', setor: 'Editora do Ifes', chefia: '' },
+        { siape: '1580250', nome: 'THAIZ DIAS DE AZEVEDO BARCELLOS', lotacao: 'CAMPUS VIT', setor: 'Coordenadoria-Geral de Assuntos Acadêmicos', chefia: '' },
+        { siape: '1463802', nome: 'THIAGO ZANOTTI PANCIERI', lotacao: 'REITORIA', setor: 'Diretoria de Relações Institucionais e Extensão Comunitária', chefia: 'RENATO CHAVES OLIVEIRA' },
+        { siape: '1652325', nome: 'VICTOR GIANORDOLI', lotacao: 'REITORIA', setor: 'Gerencia de Processos e Projetos', chefia: 'ANDERSON PEREIRA MARTINS' },
+        { siape: '2133823', nome: 'VINICIUS ROCHA POLTRONIERI', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Projetos e Obras de Engenharia', chefia: 'ROBERTO VIEIRA JUNIOR' },
+        { siape: '1913963', nome: 'VITOR LOYOLA PREST', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Administração e Orçamento', chefia: 'LEANDRO BITTI SANTA ANNA' },
+        { siape: '1466903', nome: 'WAGNER POLTRONIERE ENTRINGER', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Administração e Orçamento', chefia: 'LEANDRO BITTI SANTA ANNA' },
+        { siape: '1648419', nome: 'WAGNER ROCHA ARRUDA CHAVES', lotacao: 'REITORIA', setor: 'Pró-Reitoria de Pesquisa e Pós-Graduação', chefia: 'MAIRA MACIEL MATTOS DE OLIVEIRA' },
+        { siape: '1410396', nome: 'WELLINGTON MACHADO LUCENA', lotacao: 'CAMPUS BSF', setor: 'Diretoria de Planejamento', chefia: '' },
+        { siape: '1554520', nome: 'WESLEY PEREIRA DA SILVA', lotacao: 'REITORIA', setor: 'Coordenadoria Geral de Sistemas de Informação', chefia: '' },
+        { siape: '2914442', nome: 'WESLLEY VITOR DA SILVA', lotacao: 'REITORIA', setor: 'Gabinete da Reitoria', chefia: 'SHEILA FAULA MUNIZ AREIAS DE OLIVEIRA' },
+        { siape: '2313420', nome: 'YASSANA MARVILA GIRONDOLI', lotacao: 'REITORIA', setor: 'Coordenadoria de Atencao a Saude', chefia: 'CARLA IGREJA CAMPOS ROSSETO' },
+        { siape: '1790077', nome: 'ZENILDO MARIANO DEL PIERO', lotacao: 'REITORIA', setor: 'Coordenadoria-Geral de Execução Financeira e Orçamentária', chefia: '' }
+      ]
+    };
+
+    // Estado em memória (sincronizado via onSnapshot)
+    const state = {
+      user: null,
+      profile: null, // { uid, nome, email, role: 'ADMIN' | 'EQUIPE' }
+      authMode: 'login',
+      activeTab: 'painel',
+      activeSubTab: 'servidores',
+      search: '',
+      reportFilter: { preset: 'mes', inicio: '', fim: '', responsavel: 'TODOS' },
+      data: {
+        substituicoes: [],
+        licencas: [],
+        afastamentos: [],
+        estagio: [],
+        processos: [],
+        emails: [],
+        servidores: [],
+        setores: [],
+        valores: [],
+        entregas: [],
+        usuarios: []
+      },
+      unsubs: []
+    };
+
+    window.seedInitialBase = async () => {
+      if (!dbCloud) {
+        state.data.valores = INITIAL_SEED.valores.map((v, i) => ({ id: 'val_' + i, ...v }));
+        state.data.setores = INITIAL_SEED.setores.map((s, i) => ({ id: 'set_' + i, ...s }));
+        state.data.servidores = INITIAL_SEED.servidores.map((s, i) => ({ id: 'srv_' + i, ...s }));
+        renderApp();
+        showToast('Base inicial IFES carregada com sucesso!');
+        return;
+      }
+      if (!state.user) return;
+      try {
+        showToast('Carregando base inicial na nuvem...');
+        for (const v of INITIAL_SEED.valores) await addDoc(colRef('valores'), v);
+        for (const s of INITIAL_SEED.setores) await addDoc(colRef('setores'), s);
+        for (const srv of INITIAL_SEED.servidores) await addDoc(colRef('servidores'), srv);
+        showToast('Base inicial IFES salva na nuvem para toda a equipe!');
+      } catch (err) {
+        showToast('Erro ao carregar base na nuvem: ' + err.message, 'err');
+      }
+    };
+
+    const LICENCA_STEPS = [
+      { key: 'despacho', label: 'Despacho' },
+      { key: 'cadastro', label: 'Cadastro' },
+      { key: 'prestacaoContas', label: 'Prestação de Contas' },
+      { key: 'arquivamento', label: 'Arquivamento' }
+    ];
+
+    const ESTAGIO_STEPS = [
+      { key: 'ciclo1', label: '1º Ciclo (12m)' },
+      { key: 'ciclo2', label: '2º Ciclo (24m)' },
+      { key: 'ciclo3', label: '3º Ciclo (32ºm)' },
+      { key: 'estavel', label: 'Estabilidade (36m)' }
+    ];
+
+    const DEFAULT_ASSUNTOS_PROCESSOS = [
+      'Substituição de Chefia',
+      'Licença para Capacitação',
+      'Afastamento Integral (Stricto Sensu)',
+      'Estágio Probatório / PDI',
+      'Nomeação / Exoneração de Cargo',
+      'Remoção / Redistribuição',
+      'Certidão de Tempo / Atestado',
+      'Progressão / Promoção',
+      'Auxílio / Benefício',
+      'Pagamento de Exercícios Anteriores'
+    ];
+
+    let pendingDelete = null;
+
+    // =========================================================================
+    // UTILITÁRIOS
+    // =========================================================================
+    const isAdmin = () => state.profile?.role === 'ADMIN';
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+    const fmtBRL = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtDateBR = (iso) => {
+      if (!iso) return '—';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    };
+
+    function showToast(msg, type = 'ok') {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${
+        type === 'err' ? 'bg-red-600 text-white' : 'bg-ifes-dark text-white'
+      }`;
+      el.innerHTML = `<i data-lucide="${type === 'err' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${esc(msg)}</span>`;
+      c.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function getValorFuncao(cod) {
+      if (!cod) return 0;
+      const f = state.data.valores.find(v => norm(v.codigo) === norm(cod));
+      return f ? Number(f.valor) || 0 : 0;
+    }
+
+    function getSetorInfo(nomeSetor) {
+      return state.data.setores.find(s => norm(s.setor) === norm(nomeSetor)) || null;
+    }
+
+    function resolveChefiaImediata(nomeSetor, visited = new Set()) {
+      const n = norm(nomeSetor);
+      if (!n || visited.has(n)) return 'Não identificada';
+      visited.add(n);
+      const s = getSetorInfo(nomeSetor);
+      if (!s) return 'Setor não cadastrado';
+      if (s.chefia && s.chefia.trim()) return s.chefia;
+      if (s.superior && norm(s.superior) !== n) return resolveChefiaImediata(s.superior, visited);
+      return 'Sem chefia definida';
+    }
+
+    function findFuncaoOfServidor(nomeServidor) {
+      const n = norm(nomeServidor);
+      if (!n) return null;
+      const s = state.data.setores.find(x => norm(x.chefia) === n && x.funcao);
+      if (!s) return null;
+      return { setor: s.setor, funcao: s.funcao, valor: getValorFuncao(s.funcao) };
+    }
+
+    function daysInMonth(year, month1to12) {
+      return new Date(year, month1to12, 0).getDate();
+    }
+
+    function calcProportional(valorMensalDiff, startIso, endIso) {
+      if (!startIso || !endIso) return { dias: 0, total: 0, detail: '' };
+      const s = new Date(startIso + 'T00:00:00');
+      const e = new Date(endIso + 'T00:00:00');
+      if (e < s) return { dias: 0, total: 0, detail: 'Data fim anterior à data início.' };
+
+      let total = 0, dias = 0;
+      const slices = {};
+      const cur = new Date(s);
+      while (cur <= e) {
+        const y = cur.getFullYear(), m = cur.getMonth() + 1;
+        const dim = daysInMonth(y, m);
+        const key = `${String(m).padStart(2,'0')}/${y} (base ${dim}d)`;
+        slices[key] = (slices[key] || 0) + 1;
+        total += valorMensalDiff / dim;
+        dias++;
+        cur.setDate(cur.getDate() + 1);
+      }
+      const detail = Object.entries(slices).map(([k, cnt]) => `${cnt} dia(s) em ${k}`).join(' + ');
+      return { dias, total: Math.round(total * 100) / 100, detail };
+    }
+
+    function addMonthsIso(iso, months) {
+      if (!iso) return '';
+      const d = new Date(iso + 'T00:00:00');
+      if (isNaN(d.getTime())) return '';
+      d.setMonth(d.getMonth() + months);
+      return d.toISOString().split('T')[0];
+    }
+
+    function calcEstagioDates(inicioIso) {
+      if (!inicioIso) return { ciclo1: '', ciclo2: '', ciclo3: '', termino: '' };
+      return {
+        ciclo1: addMonthsIso(inicioIso, 12),
+        ciclo2: addMonthsIso(inicioIso, 24),
+        ciclo3: addMonthsIso(inicioIso, 32),
+        termino: addMonthsIso(inicioIso, 36)
+      };
+    }
+
+    // 30 dias após o início do semestre do mês subsequente ao fim do afastamento
+    function calcPrestacaoAfastamento(fimIso) {
+      if (!fimIso) return { inicioSemestre: '', prazoPrestacao: '' };
+      const d = new Date(fimIso + 'T00:00:00');
+      if (isNaN(d.getTime())) return { inicioSemestre: '', prazoPrestacao: '' };
+      const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      const y = next.getFullYear();
+      const m = next.getMonth() + 1;
+      const semStart = m <= 6 ? new Date(y, 0, 1) : new Date(y, 6, 1);
+      const prazo = new Date(semStart);
+      prazo.setDate(prazo.getDate() + 30);
+      const toIso = (dt) => dt.toISOString().split('T')[0];
+      return { inicioSemestre: toIso(semStart), prazoPrestacao: toIso(prazo) };
+    }
+
+    function getAssuntosSuggestions() {
+      const custom = (state.data.processos || []).map(p => p.assunto).filter(Boolean);
+      return [...new Set([...DEFAULT_ASSUNTOS_PROCESSOS, ...custom])];
+    }
+
+    function hideLoading() {
+      const el = document.getElementById('loadingOverlay');
+      if (el) el.classList.add('hidden');
+    }
+
+    window.seedInitialBase = () => {
+      state.data.valores = INITIAL_SEED.valores.map((v, i) => ({ id: 'val_' + i, ...v }));
+      state.data.setores = INITIAL_SEED.setores.map((s, i) => ({ id: 'set_' + i, ...s }));
+      state.data.servidores = INITIAL_SEED.servidores.map((s, i) => ({ id: 'srv_' + i, ...s }));
+      renderApp();
+      showToast('Base inicial IFES carregada com sucesso!');
+    };
+
+    window.requestDelete = (col, id) => {
+      pendingDelete = { col, id };
+      document.getElementById('deleteModal').classList.remove('hidden');
+      document.getElementById('deleteModal').classList.add('flex');
+    };
+
+    window.enterLocalMode = () => {
+      state.user = { uid: 'local_admin', email: 'admin@ifes.edu.br' };
+      state.profile = { id: 'local_admin', uid: 'local_admin', nome: 'Administrador (Local)', email: 'admin@ifes.edu.br', role: 'ADMIN' };
+      if (!state.data.usuarios.some(u => u.id === state.user.uid)) {
+        state.data.usuarios.push(state.profile);
+      }
+      if (state.data.servidores.length === 0) {
+        state.data.valores = INITIAL_SEED.valores.map((v, i) => ({ id: 'val_' + i, ...v }));
+        state.data.setores = INITIAL_SEED.setores.map((s, i) => ({ id: 'set_' + i, ...s }));
+        state.data.servidores = INITIAL_SEED.servidores.map((s, i) => ({ id: 'srv_' + i, ...s }));
+      }
+      hideLoading();
+      updateHeaderProfile();
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      renderApp();
+      showToast('Sistema carregado em modo local (ADMIN)!');
+    };
+
+    function showAuthFallback() {
+      hideLoading();
+      document.getElementById('authScreen').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.logoutUser = async () => {
+      stopListeners();
+      if (auth) {
+        try { await signOut(auth); } catch {}
+      }
+      state.user = null;
+      state.profile = null;
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    };
+
+    // =========================================================================
+    // TEMPO REAL (FIRESTORE onSnapshot)
+    // =========================================================================
+    function stopListeners() {
+      state.unsubs.forEach(u => { try { u(); } catch {} });
+      state.unsubs = [];
+    }
+
+    function startListeners() {
+      if (!state.user || !dbCloud) return;
+      stopListeners();
+      const names = ['substituicoes', 'licencas', 'afastamentos', 'estagio', 'processos', 'emails', 'servidores', 'setores', 'valores', 'entregas', 'usuarios'];
+      names.forEach(name => {
+        const unsub = onSnapshot(
+          colRef(name),
+          (snap) => {
+            state.data[name] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (name === 'usuarios' && state.user) {
+              const me = state.data.usuarios.find(u => u.id === state.user.uid);
+              if (me) state.profile = me;
+              updateHeaderProfile();
+            }
+            renderApp();
+          },
+          (err) => {
+            console.error(`Erro no listener ${name}:`, err);
+            showToast(`Erro ao sincronizar ${name}.`, 'err');
+          }
+        );
+        state.unsubs.push(unsub);
+      });
+    }
+
+    function updateHeaderProfile() {
+      document.getElementById('headerUserName').textContent = state.profile?.nome || 'Usuário';
+      const badge = document.getElementById('headerUserRole');
+      badge.textContent = state.profile?.role || 'EQUIPE';
+      badge.className = `inline-block text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+        isAdmin() ? 'bg-amber-300 text-ifes-dark' : 'bg-emerald-400/25 text-emerald-100'
+      }`;
+      document.getElementById('adminBackupBar').classList.toggle('hidden', !isAdmin());
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO & MÓDULOS
+    // =========================================================================
+    const MODULES = [
+      { id: 'painel', label: 'Painel', icon: 'layout-dashboard', title: 'Painel Geral', sub: 'Resumo consolidado em tempo real.' },
+      { id: 'substituicoes', label: 'Substituições de Chefia', icon: 'arrow-left-right', title: 'Substituições de Chefia', sub: 'Suporte a 2 períodos na mesma portaria, dias reais do mês e abatimento automático.', btn: 'Nova Substituição' },
+      { id: 'licencas', label: 'Licença Capacitação', icon: 'graduation-cap', title: 'Licença para Capacitação', sub: 'Fases: Despacho, Cadastro, Prestação de Contas e Arquivamento.', btn: 'Nova Licença' },
+      { id: 'afastamentos', label: 'Afastamento Integral', icon: 'plane-takeoff', title: 'Afastamento Integral', sub: 'Períodos e prazo de prestação de contas (30 dias após início do semestre do mês subsequente).', btn: 'Novo Afastamento' },
+      { id: 'estagio', label: 'Estágio Probatório', icon: 'clipboard-check', title: 'Estágio Probatório (PDI)', sub: 'Ciclos: 12 meses, 24 meses, 32º mês e estabilidade com 36 meses.', btn: 'Novo Registro' },
+      { id: 'processos', label: 'Controle de Processos', icon: 'folder-kanban', title: 'Controle de Processos', sub: 'Processos SIPAC/SEI, assuntos validáveis, fase livre e integração PGD.', btn: 'Novo Processo' },
+      { id: 'emails', label: 'E-mails do Setor', icon: 'mail', title: 'E-mails do Setor', sub: 'Controle de atendimento e prioridades.', btn: 'Novo E-mail' },
+      { id: 'relatorio', label: 'Relatório PGD', icon: 'file-bar-chart-2', title: 'Relatório PGD (2027.1)', sub: 'Consolidação por entrega, metas e texto sugerido para prestação de contas.' },
+      { id: 'cadastros', label: 'Cadastros (Base)', icon: 'database', title: 'Cadastros (Base)', sub: 'Servidores, Setores/Chefias, Valores e Entregas PGD.' },
+      { id: 'usuarios', label: 'Usuários & Permissões', icon: 'shield', title: 'Usuários & Permissões', sub: 'Gerencie perfis de acesso (ADMIN / EQUIPE).', adminOnly: true }
+    ];
+
+    window.toggleMobileSidebar = (show) => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
+      document.getElementById('sidebarBackdrop').classList.toggle('hidden', !show);
+    };
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => toggleMobileSidebar(true));
+
+    window.switchTab = (tabId) => {
+      state.activeTab = tabId;
+      state.search = '';
+      toggleMobileSidebar(false);
+      renderApp();
+    };
+
+    window.switchSubTab = (subId) => {
+      state.activeSubTab = subId;
+      state.search = '';
+      renderApp();
+    };
+
+    function renderNav() {
+      const nav = document.getElementById('navMenu');
+      nav.innerHTML = MODULES.filter(m => !m.adminOnly || isAdmin()).map(m => {
+        const active = state.activeTab === m.id;
+        return `<button onclick="switchTab('${m.id}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+          active ? 'bg-ifes-light text-ifes-dark border border-ifes-border shadow-sm font-semibold' : 'text-slate-600 hover:bg-slate-100 border border-transparent'
+        }">
+          <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-ifes-mid' : 'text-slate-400'}"></i>
+          <span class="truncate">${m.label}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function renderApp() {
+      if (!state.profile) return;
+      renderNav();
+      const mod = MODULES.find(m => m.id === state.activeTab) || MODULES[0];
+      if (mod.adminOnly && !isAdmin()) { state.activeTab = 'painel'; return renderApp(); }
+
+      document.getElementById('sectionTitle').textContent = mod.title;
+      document.getElementById('sectionSubtitle').textContent = mod.sub;
+      const act = document.getElementById('sectionActionContainer');
+      act.innerHTML = '';
+
+      if (state.activeTab === 'painel') {
+        renderPainel();
+      } else if (state.activeTab === 'relatorio') {
+        act.innerHTML = `<button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl shadow-sm">
+          <i data-lucide="printer" class="w-4 h-4"></i><span>Imprimir / Salvar PDF</span>
+        </button>`;
+        renderRelatorioPGD();
+      } else if (state.activeTab === 'cadastros') {
+        if (isAdmin()) {
+          act.innerHTML = `
+            <button onclick="openPasteModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-ifes-dark bg-white border border-ifes-border rounded-xl hover:bg-emerald-50">
+              <i data-lucide="clipboard-paste" class="w-4 h-4"></i><span>Colar do Excel</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-ifes-dark bg-white border border-ifes-border rounded-xl hover:bg-emerald-50 cursor-pointer">
+              <i data-lucide="file-up" class="w-4 h-4"></i><span>Importar Excel/CSV</span>
+              <input type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" onchange="importCsvBase(event)" />
+            </label>
+            <button onclick="seedInitialBase()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-ifes-dark bg-ifes-light border border-ifes-border rounded-xl hover:bg-emerald-100">
+              <i data-lucide="sparkles" class="w-4 h-4"></i><span>Carregar Base Inicial IFES</span>
+            </button>
+            <button onclick="openFormModal()" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i><span>Novo em ${state.activeSubTab}</span>
+            </button>`;
+        }
+        renderCadastros();
+      } else if (state.activeTab === 'usuarios') {
+        renderUsuarios();
+      } else {
+        act.innerHTML = `<button onclick="openFormModal()" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i><span>${mod.btn}</span>
+        </button>`;
+        renderModuleList();
+      }
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // PAINEL
+    // =========================================================================
+    function getSubEndIso(r) {
+      if (r.inicio2 && r.fim2) return r.fim2 > (r.fim || '') ? r.fim2 : r.fim;
+      return r.fim || '';
+    }
+
+    function getDaysFromToday(iso) {
+      if (!iso) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(iso + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function renderPainel() {
+      const totalSub = state.data.substituicoes.reduce((a, r) => a + (Number(r.valorFinal) || 0), 0);
+      const emailPend = state.data.emails.filter(e => norm(e.status).includes('pendent')).length;
+      const todayIso = new Date().toISOString().split('T')[0];
+
+      // Classifica substituições em andamento e aguardando declaração de pagamento
+      const subsEmAndamento = [];
+      const subsAguardandoDecl = [];
+      state.data.substituicoes.forEach(r => {
+        const endIso = getSubEndIso(r);
+        const lancado = !!(r.wf && r.wf.lancadoSiape);
+        const diffDays = getDaysFromToday(endIso);
+        if (!lancado && endIso) {
+          if (endIso >= todayIso && r.inicio <= todayIso) {
+            subsEmAndamento.push({ ...r, _endIso: endIso, _diffDays: diffDays });
+          } else if (endIso < todayIso) {
+            subsAguardandoDecl.push({ ...r, _endIso: endIso, _diffDays: diffDays });
+          }
+        }
+      });
+
+      const kpis = [
+        { label: 'Substituições', val: state.data.substituicoes.length, icon: 'arrow-left-right' },
+        { label: 'Em Andamento Hoje', val: subsEmAndamento.length, icon: 'clock' },
+        { label: 'Aguardando Declaração', val: subsAguardandoDecl.length, icon: 'alert-circle' },
+        { label: 'Total Substituições', val: fmtBRL(totalSub), icon: 'wallet' },
+        { label: 'Licenças Capacitação', val: state.data.licencas.length, icon: 'graduation-cap' },
+        { label: 'Processos', val: state.data.processos.length, icon: 'folder-kanban' },
+        { label: 'E-mails Pendentes', val: emailPend, icon: 'mail' }
+      ];
+
+      const renderSubRow = (r, isDonePeriod) => {
+        const badge = isDonePeriod
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Liberada p/ declaração (término há ${Math.abs(r._diffDays)}d)</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">${r._diffDays === 0 ? 'Termina hoje' : `Faltam ${r._diffDays}d p/ término`}</span>`;
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="font-bold text-xs text-ifes-dark">${esc(r.setor)} <span class="text-slate-400 font-normal">•</span> ${esc(r.funcTit || 'S/F')}</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">
+                <strong>Substituto:</strong> ${esc(r.substituto)} •
+                <strong>Titular:</strong> ${esc(r.titular)}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                Período: ${fmtDateBR(r.inicio)} a ${fmtDateBR(r.fim)}
+                ${r.inicio2 && r.fim2 ? ` | 2º: ${fmtDateBR(r.inicio2)} a ${fmtDateBR(r.fim2)}` : ''}
+                • <strong>${fmtBRL(r.valorFinal)}</strong>
+              </div>
+            </div>
+            <div class="flex flex-col sm:items-end gap-1.5 shrink-0">
+              ${badge}
+              <div class="text-[10px] text-slate-500">Envio declaração a partir de: <strong>${fmtDateBR(r._endIso)}</strong></div>
+              <button onclick="switchTab('substituicoes')" class="text-[11px] font-bold text-ifes-mid hover:underline">Abrir em Substituições →</button>
+            </div>
+          </div>`;
+      };
+
+      const baseVazia = state.data.servidores.length === 0 && state.data.setores.length === 0;
+      document.getElementById('contentArea').innerHTML = `
+        ${baseVazia && isAdmin() ? `
+          <div class="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="text-sm text-amber-900"><strong>Base vazia:</strong> Clique ao lado para carregar os servidores, setores/chefias e valores de funções iniciais do IFES na nuvem.</div>
+            <button onclick="seedInitialBase()" class="px-4 py-2 text-xs font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl shrink-0">Carregar Base Inicial IFES</button>
+          </div>` : ''}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          ${kpis.map(k => `
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-ifes-mid shadow-sm">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">${k.label}</p>
+                <i data-lucide="${k.icon}" class="w-4 h-4 text-ifes-mid"></i>
+              </div>
+              <p class="text-2xl font-extrabold text-ifes-dark mt-1.5">${k.val}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-ifes-dark flex items-center gap-2">
+                <i data-lucide="clock" class="w-4 h-4 text-emerald-600"></i>
+                Substituições em Andamento
+              </h3>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${subsEmAndamento.length}</span>
+            </div>
+            <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              ${subsEmAndamento.length ? subsEmAndamento.map(r => renderSubRow(r, false)).join('') : '<p class="text-xs text-slate-500 py-4 text-center">Nenhuma substituição em andamento hoje.</p>'}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-ifes-dark flex items-center gap-2">
+                <i data-lucide="send" class="w-4 h-4 text-amber-600"></i>
+                Aguardando Declaração de Pagamento
+              </h3>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">${subsAguardandoDecl.length}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mb-3">Substituições já encerradas e ainda não lançadas no SIAPE — prontas para envio da declaração.</p>
+            <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              ${subsAguardandoDecl.length ? subsAguardandoDecl.map(r => renderSubRow(r, true)).join('') : '<p class="text-xs text-slate-500 py-4 text-center">Nenhuma substituição pendente de declaração.</p>'}
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-ifes-dark mb-3">Resumo da Base Cadastral</h3>
+          <p class="text-sm text-slate-600">
+            <strong>${state.data.servidores.length}</strong> servidores •
+            <strong>${state.data.setores.length}</strong> setores/chefias •
+            <strong>${state.data.valores.length}</strong> valores de funções •
+            <strong>${getEntregasList().length}</strong> entregas PGD •
+            <strong>${state.data.usuarios.length}</strong> usuário(s) cadastrados.
+          </p>
+        </div>
+      `;
+    }
+
+    function getEntregasList() {
+      return state.data.entregas.length ? state.data.entregas : ENTREGAS_PGD_2027.map((e, i) => ({ id: 'seed_' + i, ...e }));
+    }
+
+    function getResponsavelOptions() {
+      const list = state.data.usuarios.map(u => u.nome || u.email).filter(Boolean);
+      const me = state.profile?.nome || state.profile?.email;
+      if (me && !list.includes(me)) list.unshift(me);
+      return list;
+    }
+
+    function getPresetDates(preset) {
+      const now = new Date();
+      const iso = (d) => d.toISOString().split('T')[0];
+      if (preset === 'hoje') return { inicio: iso(now), fim: iso(now) };
+      if (preset === 'semana') {
+        const s = new Date(now);
+        s.setDate(s.getDate() - 6);
+        return { inicio: iso(s), fim: iso(now) };
+      }
+      if (preset === 'mes') {
+        const s = new Date(now.getFullYear(), now.getMonth(), 1);
+        const e = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        return { inicio: iso(s), fim: iso(e) };
+      }
+      if (preset === 'semestre') return { inicio: '2027-01-01', fim: '2027-06-30' };
+      return { inicio: state.reportFilter.inicio, fim: state.reportFilter.fim };
+    }
+
+    window.setReportPreset = (preset) => {
+      state.reportFilter.preset = preset;
+      if (preset !== 'custom') {
+        const d = getPresetDates(preset);
+        state.reportFilter.inicio = d.inicio;
+        state.reportFilter.fim = d.fim;
+      }
+      renderApp();
+    };
+    window.setReportDate = (field, val) => {
+      state.reportFilter.preset = 'custom';
+      state.reportFilter[field] = val;
+      renderApp();
+    };
+    window.setReportResp = (val) => {
+      state.reportFilter.responsavel = val;
+      renderApp();
+    };
+
+    window.copyReportText = (textId) => {
+      const el = document.getElementById(textId);
+      if (!el) return;
+      const ta = document.createElement('textarea');
+      ta.value = el.textContent;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Texto copiado para a área de transferência!');
+      } catch {
+        showToast('Não foi possível copiar o texto.', 'err');
+      }
+      document.body.removeChild(ta);
+    };
+
+    function renderRelatorioPGD() {
+      if (!state.reportFilter.inicio || !state.reportFilter.fim) {
+        const d = getPresetDates(state.reportFilter.preset);
+        state.reportFilter.inicio = d.inicio;
+        state.reportFilter.fim = d.fim;
+      }
+      const myName = state.profile?.nome || state.profile?.email || '';
+      const selectedResp = isAdmin() ? state.reportFilter.responsavel : myName;
+      const { inicio, fim } = state.reportFilter;
+
+      const allRecords = [];
+      const tabLabels = {
+        substituicoes: 'Substituição de Chefia',
+        licencas: 'Licença Capacitação',
+        afastamentos: 'Afastamento Integral',
+        estagio: 'Estágio Probatório',
+        processos: 'Processo',
+        emails: 'E-mail'
+      };
+      ['substituicoes', 'licencas', 'afastamentos', 'estagio', 'processos', 'emails'].forEach(col => {
+        (state.data[col] || []).forEach(r => {
+          const dt = (r.atualizadoEm || r.criadoEm || r.data || r.inicio || '').slice(0, 10);
+          const inDate = (!inicio || !dt || dt >= inicio) && (!fim || !dt || dt <= fim);
+          const resp = r.responsavel || r.criadoPor || '';
+          const inResp = selectedResp === 'TODOS' || norm(resp) === norm(selectedResp);
+          if (inDate && inResp) {
+            allRecords.push({
+              ...r,
+              _modulo: tabLabels[col],
+              _col: col,
+              _dt: dt || '—',
+              _resumo: col === 'substituicoes' ? `${r.setor} (${r.substituto})`
+                : col === 'processos' ? `${r.numero || ''} - ${r.assunto || ''}${r.fase ? ` [Fase: ${r.fase}]` : ''}`
+                : col === 'emails' ? `${r.assunto || ''} (${r.remetente || ''})`
+                : `${r.servidor || ''} - ${r.setor || ''}`
+            });
+          }
+        });
+      });
+
+      const entregas = getEntregasList();
+      const grouped = {};
+      allRecords.forEach(r => {
+        const key = r.entregaPGD || 'Sem entrega vinculada';
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(r);
+      });
+
+      const respOpts = isAdmin()
+        ? `<option value="TODOS" ${selectedResp === 'TODOS' ? 'selected' : ''}>Todos da Equipe</option>` +
+          getResponsavelOptions().map(o => `<option value="${esc(o)}" ${selectedResp === o ? 'selected' : ''}>${esc(o)}</option>`).join('')
+        : `<option value="${esc(myName)}" selected>${esc(myName)}</option>`;
+
+      const cardsHtml = Object.entries(grouped).map(([titulo, items], idx) => {
+        const ent = entregas.find(e => e.titulo === titulo);
+        const metaInfo = ent ? `${ent.meta}${ent.tipoMeta === 'Meta Percentual' ? '%' : ''} (${ent.tipoMeta})` : '—';
+        const pct = ent && ent.meta ? Math.min(100, Math.round((items.length / ent.meta) * 100)) : 0;
+        const sugestao = `No período de ${fmtDateBR(inicio)} a ${fmtDateBR(fim)}, referente à entrega "${titulo}", foram executadas ${items.length} atividade(s)` +
+          (ent ? `, contribuindo para a meta de ${metaInfo} (${ent.descricao})` : '.') +
+          ` Principais registros: ${items.map(i => `[${i._modulo}] ${i._resumo}`).join('; ')}.`;
+        const tid = `pgd_txt_${idx}`;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-ifes-dark">${esc(titulo)}</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">${ent ? esc(ent.descricao) : 'Atividades ainda sem entrega do PGD vinculada.'}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold bg-ifes-light text-ifes-dark border border-ifes-border">
+                  ${items.length} realizado(s) ${ent ? `/ Meta ${metaInfo}` : ''}
+                </span>
+              </div>
+            </div>
+            ${ent ? `<div class="w-full bg-slate-100 rounded-full h-2 mb-3 overflow-hidden"><div class="bg-ifes-mid h-2 rounded-full" style="width:${pct}%"></div></div>` : ''}
+            <div class="overflow-x-auto mb-3">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead><tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="px-3 py-2">Data</th><th class="px-3 py-2">Módulo</th><th class="px-3 py-2">Atividade</th><th class="px-3 py-2">Responsável</th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${items.map(i => `<tr>
+                    <td class="px-3 py-1.5 whitespace-nowrap">${fmtDateBR(i._dt)}</td>
+                    <td class="px-3 py-1.5">${esc(i._modulo)}</td>
+                    <td class="px-3 py-1.5 font-medium">${esc(i._resumo)}</td>
+                    <td class="px-3 py-1.5">${esc(i.responsavel || i.criadoPor || '—')}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="p-3 rounded-xl bg-ifes-light border border-ifes-border">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold text-ifes-dark uppercase">Sugestão de texto para prestação de contas (Petrvs / Sigepe)</span>
+                <button onclick="copyReportText('${tid}')" class="px-2.5 py-1 text-[11px] font-bold bg-ifes-mid hover:bg-ifes-dark text-white rounded-lg">Copiar texto</button>
+              </div>
+              <p id="${tid}" class="text-xs text-slate-700 leading-relaxed">${esc(sugestao)}</p>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('contentArea').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-5 space-y-3">
+          <div class="flex flex-wrap gap-2">
+            ${[['hoje','Hoje'],['semana','Últimos 7 dias'],['mes','Mês atual'],['semestre','Semestre 2027.1']].map(([k,l]) => `
+              <button onclick="setReportPreset('${k}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                state.reportFilter.preset === k ? 'bg-ifes-dark text-white border-ifes-dark' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }">${l}</button>`).join('')}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-[11px] font-bold text-slate-500 mb-1">Data Início</label>
+              <input type="date" value="${esc(inicio)}" onchange="setReportDate('inicio', this.value)" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 mb-1">Data Fim</label>
+              <input type="date" value="${esc(fim)}" onchange="setReportDate('fim', this.value)" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] font-bold text-slate-500 mb-1">Responsável</label>
+              <select onchange="setReportResp(this.value)" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">${respOpts}</select></div>
+          </div>
+        </div>
+        ${cardsHtml || '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">Nenhuma atividade encontrada para os filtros selecionados.</div>'}
+      `;
+    }
+
+    // =========================================================================
+    // TABELAS DOS MÓDULOS OPERACIONAIS
+    // =========================================================================
+    function renderModuleList() {
+      const tab = state.activeTab;
+      const q = norm(state.search);
+      const list = (state.data[tab] || []).filter(r => !q || norm(JSON.stringify(r)).includes(q));
+
+      let tableHtml = '';
+      if (!list.length) {
+        tableHtml = `<div class="p-10 text-center text-sm text-slate-500">Nenhum registro encontrado.</div>`;
+      } else if (tab === 'substituicoes') {
+        tableHtml = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Setor / Função</th><th class="px-4 py-3">Chefia Titular</th>
+            <th class="px-4 py-3">Substituto / Abate</th><th class="px-4 py-3">Motivo</th>
+            <th class="px-4 py-3">Período (Dias)</th><th class="px-4 py-3 text-right">Valor Final</th>
+            <th class="px-4 py-3">Tramitação (clique)</th><th class="px-4 py-3 text-right">Ações</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(r => `
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3"><div class="font-bold text-slate-900">${esc(r.setor)}</div>
+                  <span class="inline-block mt-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">${esc(r.funcTit || 'S/F')}</span>
+                  ${r.eventual ? '<span class="inline-block ml-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Eventual</span>' : ''}</td>
+                <td class="px-4 py-3">${esc(r.titular)}</td>
+                <td class="px-4 py-3"><div class="font-medium">${esc(r.substituto)}</div>
+                  ${r.funcSub ? `<div class="text-[11px] text-amber-700">Abate ${esc(r.funcSub)}: ${fmtBRL(r.valAbate)}</div>` : ''}</td>
+                <td class="px-4 py-3 max-w-[180px] truncate" title="${esc(r.motivo)}">${esc(r.motivo)}</td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <div>1º: ${fmtDateBR(r.inicio)} a ${fmtDateBR(r.fim)}</div>
+                  ${r.inicio2 && r.fim2 ? `<div class="text-blue-700 font-medium">2º: ${fmtDateBR(r.inicio2)} a ${fmtDateBR(r.fim2)}</div>` : ''}
+                  <div class="font-bold mt-0.5">${r.dias || 0} dia(s)</div>
+                </td>
+                <td class="px-4 py-3 text-right font-extrabold text-ifes-dark whitespace-nowrap">${fmtBRL(r.valorFinal)}</td>
+                <td class="px-4 py-3"><div class="flex flex-wrap gap-1">
+                  ${WORKFLOW_STEPS.map(st => {
+                    const dis = r.eventual && st.portaria;
+                    const done = !dis && r.wf && r.wf[st.key];
+                    return `<button ${dis ? 'disabled' : `onclick="toggleWf('${r.id}','${st.key}')"`} class="text-[10px] px-1.5 py-0.5 rounded border ${
+                      dis ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                      : done ? 'bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }">${done ? '✓ ' : ''}${st.label}</button>`;
+                  }).join('')}
+                </div></td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <button onclick="openFormModal('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button onclick="requestDelete('${tab}','${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>`).join('')}
+          </tbody></table></div>`;
+      } else if (tab === 'licencas') {
+        tableHtml = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Servidor</th><th class="px-4 py-3">Setor</th>
+            <th class="px-4 py-3">Período</th><th class="px-4 py-3">Fases (clique p/ marcar)</th>
+            <th class="px-4 py-3">Responsável</th><th class="px-4 py-3">Entrega PGD</th>
+            <th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Ações</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(r => `<tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-bold text-slate-900">${esc(r.servidor)}</td>
+              <td class="px-4 py-3">${esc(r.setor)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${fmtDateBR(r.inicio)} a ${fmtDateBR(r.fim)}</td>
+              <td class="px-4 py-3"><div class="flex flex-wrap gap-1 max-w-[240px]">
+                ${LICENCA_STEPS.map(st => {
+                  const done = r.fases && r.fases[st.key];
+                  return `<button onclick="toggleStep('licencas','${r.id}','fases','${st.key}')" class="text-[10px] px-1.5 py-0.5 rounded border ${
+                    done ? 'bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                  }">${done ? '✓ ' : ''}${st.label}</button>`;
+                }).join('')}
+              </div></td>
+              <td class="px-4 py-3">${esc(r.responsavel || '—')}</td>
+              <td class="px-4 py-3 max-w-[160px] truncate" title="${esc(r.entregaPGD)}">${esc(r.entregaPGD || '—')}</td>
+              <td class="px-4 py-3">${esc(r.status || '—')}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button onclick="openFormModal('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                <button onclick="requestDelete('${tab}','${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </td>
+            </tr>`).join('')}
+          </tbody></table></div>`;
+      } else if (tab === 'afastamentos') {
+        tableHtml = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Servidor</th><th class="px-4 py-3">Setor</th>
+            <th class="px-4 py-3">Modalidade</th><th class="px-4 py-3">Período Afastamento</th>
+            <th class="px-4 py-3">Prazo Prest. Contas (Auto)</th><th class="px-4 py-3">Responsável</th>
+            <th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Ações</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(r => {
+              const autoP = calcPrestacaoAfastamento(r.fim);
+              const prazo = r.prazoPrestacao || autoP.prazoPrestacao;
+              return `<tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-bold text-slate-900">${esc(r.servidor)}</td>
+                <td class="px-4 py-3">${esc(r.setor)}</td>
+                <td class="px-4 py-3">${esc(r.modalidade || '—')}</td>
+                <td class="px-4 py-3 whitespace-nowrap">${fmtDateBR(r.inicio)} a ${fmtDateBR(r.fim)}</td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">${fmtDateBR(prazo)}</span>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Início sem.: ${fmtDateBR(autoP.inicioSemestre)}</div>
+                </td>
+                <td class="px-4 py-3">${esc(r.responsavel || '—')}</td>
+                <td class="px-4 py-3">${esc(r.status || '—')}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <button onclick="openFormModal('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button onclick="requestDelete('${tab}','${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody></table></div>`;
+      } else if (tab === 'estagio') {
+        tableHtml = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Servidor</th><th class="px-4 py-3">Setor</th>
+            <th class="px-4 py-3">Início</th><th class="px-4 py-3">Ciclos PDI (12m / 24m / 32ºm) e Estabilidade (36m)</th>
+            <th class="px-4 py-3">Responsável</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Ações</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(r => {
+              const dt = calcEstagioDates(r.inicio);
+              return `<tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-bold text-slate-900">${esc(r.servidor)}</td>
+                <td class="px-4 py-3">${esc(r.setor)}</td>
+                <td class="px-4 py-3 whitespace-nowrap">${fmtDateBR(r.inicio)}</td>
+                <td class="px-4 py-3"><div class="flex flex-wrap gap-1.5 max-w-[360px]">
+                  ${ESTAGIO_STEPS.map(st => {
+                    const done = r.ciclos && r.ciclos[st.key];
+                    const dateVal = st.key === 'estavel' ? (r.termino || dt.termino) : (r[st.key] || dt[st.key]);
+                    return `<button onclick="toggleStep('estagio','${r.id}','ciclos','${st.key}')" class="text-[10px] px-2 py-0.5 rounded border ${
+                      done ? 'bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                    }">${done ? '✓ ' : ''}${st.label}: ${fmtDateBR(dateVal)}</button>`;
+                  }).join('')}
+                </div></td>
+                <td class="px-4 py-3">${esc(r.responsavel || '—')}</td>
+                <td class="px-4 py-3">${esc(r.status || '—')}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <button onclick="openFormModal('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button onclick="requestDelete('${tab}','${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody></table></div>`;
+      } else {
+        const colsMap = {
+          processos: [['numero','Nº Processo'],['assunto','Assunto'],['fase','Fase Atual'],['responsavel','Responsável'],['entregaPGD','Entrega PGD'],['prazo','Prazo'],['status','Status']],
+          emails: [['data','Data'],['remetente','Remetente'],['assunto','Assunto'],['responsavel','Responsável'],['entregaPGD','Entrega PGD'],['status','Status']]
+        };
+        const cols = colsMap[tab] || [];
+        tableHtml = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            ${cols.map(c => `<th class="px-4 py-3">${c[1]}</th>`).join('')}<th class="px-4 py-3 text-right">Ações</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(r => `<tr class="hover:bg-slate-50">
+              ${cols.map(c => `<td class="px-4 py-3">${['inicio','fim','termino','prazo','data'].includes(c[0]) ? fmtDateBR(r[c[0]]) : esc(r[c[0]] || '—')}</td>`).join('')}
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button onclick="openFormModal('${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                <button onclick="requestDelete('${tab}','${r.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </td>
+            </tr>`).join('')}
+          </tbody></table></div>`;
+      }
+
+      document.getElementById('contentArea').innerHTML = `
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm mb-4">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" value="${esc(state.search)}" oninput="window.setSearch(this.value)" placeholder="Buscar registros..." class="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ifes-mid" />
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">${tableHtml}</div>
+      `;
+    }
+
+    window.setSearch = (v) => { state.search = v; renderApp(); };
+
+    // =========================================================================
+    // CADASTROS (BASE) — Somente leitura para EQUIPE, completo para ADMIN
+    // =========================================================================
+    function renderCadastros() {
+      const sub = state.activeSubTab;
+      const q = norm(state.search);
+      const list = (state.data[sub] || []).filter(r => !q || norm(JSON.stringify(r)).includes(q));
+      const canEdit = isAdmin();
+
+      let html = '';
+      if (sub === 'servidores') {
+        html = `<table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">SIAPE</th><th class="px-4 py-3">Nome</th><th class="px-4 py-3">Lotação</th><th class="px-4 py-3">Setor</th><th class="px-4 py-3">Chefia Imediata (Auto)</th>${canEdit ? '<th class="px-4 py-3 text-right">Ações</th>' : ''}
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(s => `<tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-mono font-semibold text-ifes-mid">${esc(s.siape)}</td>
+              <td class="px-4 py-3 font-bold">${esc(s.nome)}</td>
+              <td class="px-4 py-3">${esc(s.lotacao || '—')}</td>
+              <td class="px-4 py-3">${esc(s.setor || '—')}</td>
+              <td class="px-4 py-3">${esc(s.chefia || resolveChefiaImediata(s.setor))}</td>
+              ${canEdit ? actionCells('servidores', s.id) : ''}
+            </tr>`).join('')}
+          </tbody></table>`;
+      } else if (sub === 'setores') {
+        html = `<table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Setor</th><th class="px-4 py-3">Chefia</th><th class="px-4 py-3">Função</th><th class="px-4 py-3">Setor Superior</th>${canEdit ? '<th class="px-4 py-3 text-right">Ações</th>' : ''}
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(s => `<tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-bold text-ifes-dark">${esc(s.setor)}</td>
+              <td class="px-4 py-3">${esc(s.chefia || '—')}</td>
+              <td class="px-4 py-3 font-semibold text-blue-700">${esc(s.funcao || '—')}</td>
+              <td class="px-4 py-3">${esc(s.superior || '—')}</td>
+              ${canEdit ? actionCells('setores', s.id) : ''}
+            </tr>`).join('')}
+          </tbody></table>`;
+      } else if (sub === 'entregas') {
+        const entList = getEntregasList();
+        html = `<table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Entrega do PGD (2027.1)</th><th class="px-4 py-3">Etiquetas</th><th class="px-4 py-3 text-center">Meta</th><th class="px-4 py-3">Tipo</th><th class="px-4 py-3">Descrição Oficial</th>${canEdit ? '<th class="px-4 py-3 text-right">Ações</th>' : ''}
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${entList.map(e => `<tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-bold text-ifes-dark">${esc(e.titulo)}</td>
+              <td class="px-4 py-3">${esc(e.etiquetas || '—')}</td>
+              <td class="px-4 py-3 text-center font-bold">${e.meta}${e.tipoMeta === 'Meta Percentual' ? '%' : ''}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${esc(e.tipoMeta)}</td>
+              <td class="px-4 py-3 text-slate-600 max-w-xs">${esc(e.descricao || '—')}</td>
+              ${canEdit && state.data.entregas.length ? actionCells('entregas', e.id) : (canEdit ? '<td class="px-4 py-3 text-right text-[10px] text-slate-400">Embutida</td>' : '')}
+            </tr>`).join('')}
+          </tbody></table>`;
+      } else {
+        html = `<table class="w-full text-left border-collapse text-xs">
+          <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+            <th class="px-4 py-3">Código</th><th class="px-4 py-3">Descrição</th><th class="px-4 py-3 text-right">Valor Mensal</th>${canEdit ? '<th class="px-4 py-3 text-right">Ações</th>' : ''}
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            ${list.map(v => `<tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-bold text-ifes-dark">${esc(v.codigo)}</td>
+              <td class="px-4 py-3">${esc(v.descricao || '—')}</td>
+              <td class="px-4 py-3 text-right font-bold">${fmtBRL(v.valor)}</td>
+              ${canEdit ? actionCells('valores', v.id) : ''}
+            </tr>`).join('')}
+          </tbody></table>`;
+      }
+
+      document.getElementById('contentArea').innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          ${[['servidores','Servidores'],['setores','Setores e Chefias'],['valores','Valores das Funções'],['entregas','Entregas PGD (2027.1)']].map(([k,l]) => `
+            <button onclick="switchSubTab('${k}')" class="px-4 py-2 rounded-xl text-sm font-semibold border ${
+              sub === k ? 'bg-ifes-dark text-white border-ifes-dark' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }">${l} (${k === 'entregas' ? getEntregasList().length : state.data[k].length})</button>
+          `).join('')}
+          ${!canEdit ? '<span class="ml-auto text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg">Modo leitura (apenas ADMIN edita a base)</span>' : ''}
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm mb-4">
+          <input type="text" value="${esc(state.search)}" oninput="window.setSearch(this.value)" placeholder="Buscar em ${sub}..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ifes-mid" />
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">${list.length ? html : '<div class="p-10 text-center text-sm text-slate-500">Nenhum item cadastrado.</div>'}</div>
+      `;
+    }
+
+    const actionCells = (col, id) => `<td class="px-4 py-3 text-right whitespace-nowrap">
+      <button onclick="openFormModal('${id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-ifes-dark hover:bg-ifes-light"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+      <button onclick="requestDelete('${col}','${id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+    </td>`;
+
+    // =========================================================================
+    // USUÁRIOS & PERMISSÕES (APENAS ADMIN)
+    // =========================================================================
+    function renderUsuarios() {
+      const users = state.data.usuarios || [];
+      document.getElementById('contentArea').innerHTML = `
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-5">
+          <h3 class="text-sm font-bold text-ifes-dark mb-3">Cadastrar Novo Usuário da Equipe</h3>
+          <form onsubmit="addTeamUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Nome Completo</label>
+              <input type="text" id="newUserName" required placeholder="Ex: Alex Silva" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">E-mail</label>
+              <input type="email" id="newUserEmail" required placeholder="alex@ifes.edu.br" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Perfil</label>
+              <select id="newUserRole" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="EQUIPE">EQUIPE</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-ifes-mid hover:bg-ifes-dark rounded-xl">
+              + Adicionar Usuário
+            </button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead><tr class="bg-ifes-light text-ifes-dark border-b border-ifes-border uppercase text-[11px]">
+              <th class="px-5 py-3">Nome</th><th class="px-5 py-3">E-mail</th><th class="px-5 py-3">Perfil Atual</th><th class="px-5 py-3 text-right">Ações</th>
+            </tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${users.map(u => `<tr class="hover:bg-slate-50">
+                <td class="px-5 py-3 font-semibold">${esc(u.nome)}</td>
+                <td class="px-5 py-3 text-slate-600">${esc(u.email)}</td>
+                <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${u.role === 'ADMIN' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${u.role}</span></td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  ${u.id === state.user?.uid ? '<span class="text-xs text-slate-400">(Você)</span>' : `
+                    <select onchange="changeUserRole('${u.id}', this.value)" class="px-2.5 py-1 text-xs border border-slate-300 rounded-lg mr-2">
+                      <option value="EQUIPE" ${u.role === 'EQUIPE' ? 'selected' : ''}>EQUIPE</option>
+                      <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+                    </select>
+                    <button onclick="requestDelete('usuarios','${u.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    window.addTeamUser = (e) => {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      const nome = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      if (!nome || !email) return;
+      const id = 'usr_' + Date.now();
+      state.data.usuarios.push({ id, uid: id, nome, email, role });
+      renderApp();
+      showToast(`Usuário "${nome}" adicionado como ${role}!`);
+    };
+
+    window.changeUserRole = async (uid, newRole) => {
+      if (!isAdmin()) return;
+      if (!dbCloud) {
+        const u = state.data.usuarios.find(x => x.id === uid);
+        if (u) u.role = newRole;
+        renderApp();
+        showToast(`Permissão atualizada para ${newRole}.`);
+        return;
+      }
+      await updateDoc(docRef('usuarios', uid), { role: newRole });
+      showToast(`Permissão atualizada para ${newRole}.`);
+    };
+
+    // =========================================================================
+    // MODAL DE FORMULÁRIO & CÁLCULO DE SUBSTITUIÇÃO
+    // =========================================================================
+    function getActiveCollection() {
+      return state.activeTab === 'cadastros' ? state.activeSubTab : state.activeTab;
+    }
+
+    function getSchema(col) {
+      const setorOpts = state.data.setores.map(s => s.setor);
+      const servOpts = state.data.servidores.map(s => s.nome);
+      const funcOpts = state.data.valores.map(v => v.codigo);
+      const entregaOpts = getEntregasList().map(e => e.titulo);
+      const respOpts = getResponsavelOptions();
+      const meName = state.profile?.nome || state.profile?.email || '';
+      const commonPGD = [
+        isAdmin()
+          ? { name: 'responsavel', label: 'Responsável', type: 'select', options: respOpts, defaultVal: meName }
+          : { name: 'responsavel', label: 'Responsável', type: 'text', readonly: true, defaultVal: meName },
+        { name: 'entregaPGD', label: 'Entrega do PGD (2027.1)', type: 'select', options: ['', ...entregaOpts], defaultVal: col === 'substituicoes' ? 'Substituições de chefia implementadas' : '', req: true, full: true }
+      ];
+      return {
+        substituicoes: [
+          { name: 'setor', label: 'Setor Substituído', type: 'select', options: ['', ...setorOpts], req: true, full: true },
+          { name: 'titular', label: 'Chefia Titular (Automático)', type: 'text', readonly: true },
+          { name: 'funcVal', label: 'Função e Valor Mensal (Automático)', type: 'text', readonly: true },
+          { name: 'substituto', label: 'Servidor Substituto', type: 'select', options: ['', ...servOpts], req: true, full: true },
+          { name: 'inicio', label: '1º Período - Data Início', type: 'date', req: true },
+          { name: 'fim', label: '1º Período - Data Fim', type: 'date', req: true },
+          { name: 'inicio2', label: '2º Período (Opcional - mesma portaria) - Início', type: 'date' },
+          { name: 'fim2', label: '2º Período (Opcional - mesma portaria) - Fim', type: 'date' },
+          { name: 'motivo', label: 'Motivo Legal', type: 'select', options: MOTIVOS, req: true, full: true },
+          { name: 'eventual', label: 'Substituto Eventual (bloqueia Enviado p/ Gabinete e Portaria emitida)', type: 'checkbox', full: true },
+          ...commonPGD,
+          { name: 'obs', label: 'Nº Processo / Portaria / Observações', type: 'text', full: true }
+        ],
+        licencas: [
+          { name: 'servidor', label: 'Servidor', type: 'text', req: true },
+          { name: 'setor', label: 'Setor', type: 'text', req: true },
+          { name: 'inicio', label: 'Data Início', type: 'date', req: true },
+          { name: 'fim', label: 'Data Fim', type: 'date', req: true },
+          { name: 'status', label: 'Status', type: 'select', options: ['Em Análise','Deferida','Em Gozo','Concluída'] },
+          ...commonPGD,
+          { name: 'obs', label: 'Processo / Observações', type: 'text', full: true }
+        ],
+        afastamentos: [
+          { name: 'servidor', label: 'Servidor', type: 'text', req: true },
+          { name: 'setor', label: 'Setor', type: 'text', req: true },
+          { name: 'modalidade', label: 'Modalidade', type: 'select', options: ['Mestrado','Doutorado','Pós-Doutorado','Especialização','Outro'] },
+          { name: 'status', label: 'Status', type: 'select', options: ['Em Análise','Em Afastamento','Aguardando Prestação','Concluído'] },
+          { name: 'inicio', label: 'Data Início', type: 'date', req: true },
+          { name: 'fim', label: 'Data Fim do Afastamento', type: 'date', req: true },
+          { name: 'prazoPrestacao', label: 'Prazo Prestação de Contas (Automático: 30d após início sem. mês subseq.)', type: 'date', readonly: true, full: true },
+          ...commonPGD,
+          { name: 'obs', label: 'Processo / Instituição / Observações', type: 'text', full: true }
+        ],
+        estagio: [
+          { name: 'servidor', label: 'Servidor', type: 'text', req: true },
+          { name: 'setor', label: 'Setor', type: 'text', req: true },
+          { name: 'inicio', label: 'Data Início do Estágio', type: 'date', req: true },
+          { name: 'termino', label: 'Previsão de Estabilidade (36 meses - Auto)', type: 'date', readonly: true },
+          { name: 'ciclo1', label: '1º Ciclo PDI (12 meses - Auto)', type: 'date', readonly: true },
+          { name: 'ciclo2', label: '2º Ciclo PDI (24 meses - Auto)', type: 'date', readonly: true },
+          { name: 'ciclo3', label: '3º Ciclo PDI (32º mês - Auto)', type: 'date', readonly: true },
+          { name: 'status', label: 'Status', type: 'select', options: ['Aguardando','Em Avaliação','Concluído','Atrasado'] },
+          ...commonPGD
+        ],
+        processos: [
+          { name: 'numero', label: 'Nº Processo', type: 'text', req: true },
+          { name: 'assunto', label: 'Assunto (escolha da lista ou digite um novo)', type: 'datalist', options: getAssuntosSuggestions(), req: true, full: true },
+          { name: 'fase', label: 'Fase Atual (texto livre - ex: Aguardando assinatura DGP)', type: 'text', full: true },
+          { name: 'prazo', label: 'Prazo', type: 'date' },
+          { name: 'status', label: 'Status', type: 'select', options: ['Aberto','Em Análise','Concluído','Arquivado'] },
+          ...commonPGD,
+          { name: 'andamento', label: 'Último Andamento / Observações', type: 'text', full: true }
+        ],
+        licencas: [
+          { name: 'servidor', label: 'Servidor', type: 'text', req: true },
+          { name: 'setor', label: 'Setor', type: 'text', req: true },
+          { name: 'inicio', label: 'Data Início', type: 'date', req: true },
+          { name: 'fim', label: 'Data Fim', type: 'date', req: true },
+          { name: 'status', label: 'Status', type: 'select', options: ['Em Análise','Deferida','Em Gozo','Concluída'] },
+          ...commonPGD,
+          { name: 'obs', label: 'Processo / Observações', type: 'text', full: true }
+        ],
+        estagio: [
+          { name: 'servidor', label: 'Servidor', type: 'text', req: true },
+          { name: 'setor', label: 'Setor', type: 'text', req: true },
+          { name: 'inicio', label: 'Data Início', type: 'date', req: true },
+          { name: 'termino', label: 'Previsão de Término', type: 'date', req: true },
+          { name: 'etapa', label: 'Etapa', type: 'select', options: ['1ª','2ª','3ª','Finalizado'] },
+          { name: 'status', label: 'Status', type: 'select', options: ['Aguardando','Em Avaliação','Concluído','Atrasado'] },
+          ...commonPGD
+        ],
+        processos: [
+          { name: 'numero', label: 'Nº Processo', type: 'text', req: true },
+          { name: 'assunto', label: 'Assunto', type: 'text', req: true, full: true },
+          { name: 'prazo', label: 'Prazo', type: 'date' },
+          { name: 'status', label: 'Status', type: 'select', options: ['Aberto','Em Análise','Concluído','Arquivado'] },
+          ...commonPGD,
+          { name: 'andamento', label: 'Último Andamento', type: 'text', full: true }
+        ],
+        emails: [
+          { name: 'data', label: 'Data Recebimento', type: 'date', req: true },
+          { name: 'prioridade', label: 'Prioridade', type: 'select', options: ['Alta','Média','Baixa'] },
+          { name: 'remetente', label: 'Remetente', type: 'text', req: true },
+          { name: 'status', label: 'Status', type: 'select', options: ['Pendente','Em tratamento','Respondido'] },
+          { name: 'assunto', label: 'Assunto', type: 'text', req: true, full: true },
+          ...commonPGD,
+          { name: 'obs', label: 'Observações', type: 'text', full: true }
+        ],
+        servidores: [
+          { name: 'siape', label: 'SIAPE', type: 'text', req: true },
+          { name: 'nome', label: 'Nome Completo', type: 'text', req: true },
+          { name: 'lotacao', label: 'Lotação', type: 'text' },
+          { name: 'setor', label: 'Setor de Exercício', type: 'select', options: ['', ...setorOpts] }
+        ],
+        setores: [
+          { name: 'setor', label: 'Nome do Setor', type: 'text', req: true, full: true },
+          { name: 'chefia', label: 'Chefia Imediata', type: 'text' },
+          { name: 'funcao', label: 'Função', type: 'select', options: ['', ...funcOpts] },
+          { name: 'superior', label: 'Setor Superior', type: 'select', options: ['', ...setorOpts], full: true }
+        ],
+        valores: [
+          { name: 'codigo', label: 'Código da Função', type: 'text', req: true },
+          { name: 'valor', label: 'Valor Mensal (R$)', type: 'number', step: '0.01', req: true },
+          { name: 'descricao', label: 'Descrição', type: 'text', full: true }
+        ],
+        entregas: [
+          { name: 'titulo', label: 'Título da Entrega', type: 'text', req: true, full: true },
+          { name: 'etiquetas', label: 'Etiquetas / Público-Alvo', type: 'text' },
+          { name: 'meta', label: 'Meta', type: 'number', step: '1', req: true },
+          { name: 'tipoMeta', label: 'Tipo de Meta', type: 'select', options: ['Entrega Padrão','Meta Percentual'] },
+          { name: 'descricao', label: 'Descrição Oficial', type: 'text', full: true }
+        ]
+      }[col] || [];
+    }
+
+    let currentWf = {};
+
+    window.openFormModal = (editId = null) => {
+      const col = getActiveCollection();
+      const fields = getSchema(col);
+      const existing = editId ? (state.data[col] || []).find(r => r.id === editId) : null;
+      document.getElementById('editRecordId').value = editId || '';
+      document.getElementById('modalTitle').textContent = editId ? 'Editar Registro' : 'Novo Registro';
+      currentWf = existing?.wf ? { ...existing.wf } : {};
+
+      document.getElementById('formFields').innerHTML = fields.map(f => {
+        const val = existing ? (existing[f.name] ?? '') : (f.defaultVal ?? '');
+        const span = f.full ? 'sm:col-span-2' : '';
+        if (f.type === 'checkbox') {
+          return `<div class="${span}"><label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer text-sm font-medium text-amber-900">
+            <input type="checkbox" name="${f.name}" ${val ? 'checked' : ''} class="w-4 h-4 accent-ifes-mid" />
+            <span>${f.label}</span>
+          </label></div>`;
+        }
+        if (f.type === 'select') {
+          return `<div class="${span}"><label class="block text-xs font-bold text-slate-700 mb-1">${f.label}</label>
+            <select name="${f.name}" ${f.req ? 'required' : ''} class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-ifes-mid">
+              ${f.options.map(o => `<option value="${esc(o)}" ${val === o ? 'selected' : ''}>${esc(o || '— Selecione —')}</option>`).join('')}
+            </select></div>`;
+        }
+        if (f.type === 'datalist') {
+          const listId = `dl_${f.name}`;
+          return `<div class="${span}"><label class="block text-xs font-bold text-slate-700 mb-1">${f.label}</label>
+            <input type="text" name="${f.name}" list="${listId}" value="${esc(val)}" ${f.req ? 'required' : ''}
+              placeholder="Selecione ou digite um novo assunto..."
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-ifes-mid" />
+            <datalist id="${listId}">${f.options.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>
+          </div>`;
+        }
+        return `<div class="${span}"><label class="block text-xs font-bold text-slate-700 mb-1">${f.label}</label>
+          <input type="${f.type}" name="${f.name}" value="${esc(val)}" ${f.step ? `step="${f.step}"` : ''} ${f.req ? 'required' : ''} ${f.readonly ? 'readonly' : ''}
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl ${f.readonly ? 'bg-slate-100 text-slate-600' : 'bg-white'} focus:outline-none focus:ring-2 focus:ring-ifes-mid" /></div>`;
+      }).join('');
+
+      const form = document.getElementById('recordForm');
+      if (col === 'substituicoes') {
+        renderWorkflowInModal();
+        updateLiveSubCalc();
+        form.querySelectorAll('input, select').forEach(el => {
+          el.addEventListener('change', () => { renderWorkflowInModal(); updateLiveSubCalc(); });
+          el.addEventListener('input', updateLiveSubCalc);
+        });
+      } else if (col === 'afastamentos') {
+        document.getElementById('liveCalcBox').classList.add('hidden');
+        document.getElementById('workflowBox').classList.add('hidden');
+        const updAfast = () => {
+          const p = calcPrestacaoAfastamento(form.fim?.value || '');
+          if (form.prazoPrestacao) form.prazoPrestacao.value = p.prazoPrestacao;
+        };
+        updAfast();
+        form.fim?.addEventListener('change', updAfast);
+        form.fim?.addEventListener('input', updAfast);
+      } else if (col === 'estagio') {
+        document.getElementById('liveCalcBox').classList.add('hidden');
+        document.getElementById('workflowBox').classList.add('hidden');
+        const updEst = () => {
+          const dt = calcEstagioDates(form.inicio?.value || '');
+          if (form.ciclo1) form.ciclo1.value = dt.ciclo1;
+          if (form.ciclo2) form.ciclo2.value = dt.ciclo2;
+          if (form.ciclo3) form.ciclo3.value = dt.ciclo3;
+          if (form.termino) form.termino.value = dt.termino;
+        };
+        updEst();
+        form.inicio?.addEventListener('change', updEst);
+        form.inicio?.addEventListener('input', updEst);
+      } else {
+        document.getElementById('liveCalcBox').classList.add('hidden');
+        document.getElementById('workflowBox').classList.add('hidden');
+      }
+
+      document.getElementById('formModal').classList.remove('hidden');
+      document.getElementById('formModal').classList.add('flex');
+      lucide.createIcons();
+    };
+
+    function renderWorkflowInModal() {
+      const form = document.getElementById('recordForm');
+      const isEv = form.eventual?.checked;
+      const box = document.getElementById('workflowBox');
+      box.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200';
+      box.innerHTML = `<p class="text-xs font-bold text-slate-700 uppercase mb-2">Etapas de Tramitação</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${WORKFLOW_STEPS.map(st => {
+            const dis = isEv && st.portaria;
+            const chk = !dis && !!currentWf[st.key];
+            return `<label class="flex items-center gap-2 p-2 rounded-lg border text-xs ${dis ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-white border-slate-200 cursor-pointer'}">
+              <input type="checkbox" ${chk ? 'checked' : ''} ${dis ? 'disabled' : ''} onchange="window.setModalWf('${st.key}', this.checked)" />
+              <span>${st.label}${dis ? ' (N/A)' : ''}</span>
+            </label>`;
+          }).join('')}
+        </div>`;
+    }
+    window.setModalWf = (k, v) => { currentWf[k] = v; };
+
+    function updateLiveSubCalc() {
+      const form = document.getElementById('recordForm');
+      const setor = form.setor?.value || '';
+      const sub = form.substituto?.value || '';
+      const ini = form.inicio?.value || '';
+      const fim = form.fim?.value || '';
+      const ini2 = form.inicio2?.value || '';
+      const fim2 = form.fim2?.value || '';
+
+      const sInfo = getSetorInfo(setor);
+      const titular = setor ? resolveChefiaImediata(setor) : '';
+      const funcTit = sInfo?.funcao || '';
+      const valTit = getValorFuncao(funcTit);
+
+      if (form.titular) form.titular.value = titular;
+      if (form.funcVal) form.funcVal.value = funcTit ? `${funcTit} — ${fmtBRL(valTit)}` : (setor ? 'Sem função vinculada' : '');
+
+      const subFunc = findFuncaoOfServidor(sub);
+      const valAbate = subFunc ? subFunc.valor : 0;
+      const diff = Math.max(0, valTit - valAbate);
+      const res1 = calcProportional(diff, ini, fim);
+      const res2 = (ini2 && fim2) ? calcProportional(diff, ini2, fim2) : { dias: 0, total: 0, detail: '' };
+      const res = {
+        dias: res1.dias + res2.dias,
+        total: Math.round((res1.total + res2.total) * 100) / 100,
+        detail: [res1.detail ? `1º período: ${res1.detail}` : '', res2.detail ? `2º período: ${res2.detail}` : ''].filter(Boolean).join(' | ')
+      };
+
+      const box = document.getElementById('liveCalcBox');
+      box.className = 'p-4 rounded-xl bg-ifes-light border border-ifes-border';
+      box.innerHTML = `
+        <p class="text-[11px] font-bold text-ifes-dark uppercase mb-2">Memória de Cálculo Proporcional (dias reais do mês)</p>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+          <div><div class="text-[10px] text-slate-500 uppercase font-bold">Função Subst.</div><div class="font-bold text-sm">${fmtBRL(valTit)}</div></div>
+          <div><div class="text-[10px] text-slate-500 uppercase font-bold">Abate Atual</div><div class="font-bold text-sm text-amber-700">${fmtBRL(valAbate)}</div></div>
+          <div><div class="text-[10px] text-slate-500 uppercase font-bold">Diferença</div><div class="font-bold text-sm">${fmtBRL(diff)}</div></div>
+          <div><div class="text-[10px] text-slate-500 uppercase font-bold">Dias</div><div class="font-bold text-sm">${res.dias}</div></div>
+          <div><div class="text-[10px] text-slate-500 uppercase font-bold">Total a Receber</div><div class="font-extrabold text-sm text-ifes-dark">${fmtBRL(res.total)}</div></div>
+        </div>
+        ${res.detail ? `<p class="text-[11px] text-slate-600 mt-2"><strong>Detalhe:</strong> ${esc(res.detail)}</p>` : ''}
+        ${subFunc ? `<p class="text-[11px] text-amber-800 mt-1"><strong>Abatimento aplicado:</strong> Substituto é chefia (${esc(subFunc.funcao)} — ${esc(subFunc.setor)}).</p>` : ''}
+      `;
+    }
+
+    window.closeFormModal = () => {
+      document.getElementById('formModal').classList.add('hidden');
+      document.getElementById('formModal').classList.remove('flex');
+    };
+
+    document.getElementById('recordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.user) return;
+      const col = getActiveCollection();
+      if (['servidores','setores','valores'].includes(col) && !isAdmin()) {
+        return showToast('Apenas ADMIN pode editar a base.', 'err');
+      }
+
+      const fd = new FormData(e.target);
+      const rec = {};
+      getSchema(col).forEach(f => {
+        if (f.type === 'checkbox') rec[f.name] = e.target[f.name]?.checked || false;
+        else if (f.type === 'number') rec[f.name] = parseFloat(fd.get(f.name)) || 0;
+        else rec[f.name] = String(fd.get(f.name) || '').trim();
+      });
+
+      if (col === 'substituicoes') {
+        const sInfo = getSetorInfo(rec.setor);
+        rec.titular = resolveChefiaImediata(rec.setor);
+        rec.funcTit = sInfo?.funcao || '';
+        rec.valTit = getValorFuncao(rec.funcTit);
+        const subFunc = findFuncaoOfServidor(rec.substituto);
+        rec.funcSub = subFunc?.funcao || '';
+        rec.valAbate = subFunc ? subFunc.valor : 0;
+        const diff = Math.max(0, rec.valTit - rec.valAbate);
+        const calc1 = calcProportional(diff, rec.inicio, rec.fim);
+        const calc2 = (rec.inicio2 && rec.fim2) ? calcProportional(diff, rec.inicio2, rec.fim2) : { dias: 0, total: 0 };
+        rec.dias = calc1.dias + calc2.dias;
+        rec.valorFinal = Math.round((calc1.total + calc2.total) * 100) / 100;
+        rec.wf = { ...currentWf };
+        if (rec.eventual) {
+          rec.wf.enviadoGabinete = false;
+          rec.wf.portariaEmitida = false;
+        }
+      } else if (col === 'afastamentos') {
+        const p = calcPrestacaoAfastamento(rec.fim);
+        rec.prazoPrestacao = p.prazoPrestacao;
+      } else if (col === 'estagio') {
+        const dt = calcEstagioDates(rec.inicio);
+        rec.ciclo1 = dt.ciclo1;
+        rec.ciclo2 = dt.ciclo2;
+        rec.ciclo3 = dt.ciclo3;
+        rec.termino = dt.termino;
+      }
+
+      const editId = document.getElementById('editRecordId').value;
+      const nowIso = new Date().toISOString();
+      try {
+        if (!dbCloud) {
+          if (editId) {
+            const idx = (state.data[col] || []).findIndex(x => x.id === editId);
+            if (idx !== -1) state.data[col][idx] = { ...state.data[col][idx], ...rec, atualizadoEm: nowIso };
+            showToast('Registro atualizado (modo local)!');
+          } else {
+            state.data[col].push({ id: 'loc_' + Date.now(), ...rec, criadoPor: state.profile?.email || '', criadoEm: nowIso, atualizadoEm: nowIso });
+            showToast('Registro salvo (modo local)!');
+          }
+          closeFormModal();
+          renderApp();
+          return;
+        }
+        if (editId) {
+          await updateDoc(docRef(col, editId), { ...rec, atualizadoEm: nowIso });
+          showToast('Registro atualizado!');
+        } else {
+          await addDoc(colRef(col), { ...rec, criadoPor: state.profile?.email || '', criadoEm: nowIso, atualizadoEm: nowIso });
+          showToast('Registro salvo na nuvem!');
+        }
+        closeFormModal();
+      } catch (err) {
+        showToast('Erro ao salvar: ' + err.message, 'err');
+      }
+    });
+
+    window.toggleWf = async (id, key) => {
+      const r = state.data.substituicoes.find(x => x.id === id);
+      if (!r) return;
+      if (r.eventual && (key === 'enviadoGabinete' || key === 'portariaEmitida')) return;
+      const wf = { ...(r.wf || {}) };
+      wf[key] = !wf[key];
+      if (!dbCloud) {
+        r.wf = wf;
+        renderApp();
+        return;
+      }
+      await updateDoc(docRef('substituicoes', id), { wf });
+    };
+
+    window.toggleStep = async (col, id, field, key) => {
+      const r = (state.data[col] || []).find(x => x.id === id);
+      if (!r) return;
+      const map = { ...(r[field] || {}) };
+      map[key] = !map[key];
+      if (!dbCloud) {
+        r[field] = map;
+        renderApp();
+        return;
+      }
+      await updateDoc(docRef(col, id), { [field]: map });
+    };
+
+    window.closeDeleteModal = () => {
+      pendingDelete = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+      document.getElementById('deleteModal').classList.remove('flex');
+    };
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!pendingDelete) return;
+      const { col, id } = pendingDelete;
+      try {
+        if (!dbCloud) {
+          state.data[col] = (state.data[col] || []).filter(x => x.id !== id);
+          closeDeleteModal();
+          renderApp();
+          showToast('Registro excluído (modo local).');
+          return;
+        }
+        await deleteDoc(docRef(col, id));
+        showToast('Registro excluído.');
+      } catch (err) {
+        showToast('Erro ao excluir: ' + err.message, 'err');
+      }
+      closeDeleteModal();
+    });
+
+    // Importação rápida de CSV (Servidores ou Setores)
+    function parseCsvLine(line, sep) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === sep && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    window.importCsvBase = (ev) => {
+      if (!isAdmin()) return;
+      const file = ev.target.files[0];
+      if (!file) return;
+      const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          let rows = [];
+          if (isExcel && window.XLSX) {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }).filter(r => r.some(c => String(c || '').trim() !== ''));
+          } else {
+            const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const sep = (lines[0] || '').includes(';') ? ';' : ((lines[0] || '').includes('\t') ? '\t' : ',');
+            rows = lines.map(l => parseCsvLine(l, sep));
+          }
+          if (rows.length < 2) return showToast('Planilha vazia ou sem cabeçalho.', 'err');
+
+          const headers = rows[0].map(h => norm(h));
+          const idxOf = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+
+          if (state.activeSubTab === 'setores') {
+            const iSetor = idxOf(['setor', 'unidade', 'departamento', 'exercicio']);
+            const iChefia = idxOf(['chefia', 'chefe', 'gestor', 'titular', 'responsavel']);
+            const iFuncao = idxOf(['funcao', 'cargo', 'fg', 'cd']);
+            const iSup = idxOf(['superior', 'pai', 'macro']);
+
+            if (iSetor === -1) return showToast('Coluna "Setor" não encontrada na planilha.', 'err');
+
+            const novosSetores = [];
+            for (let i = 1; i < rows.length; i++) {
+              const cols = rows[i];
+              const setor = String(cols[iSetor] || '').trim();
+              if (!setor) continue;
+              novosSetores.push({
+                setor,
+                chefia: iChefia !== -1 ? String(cols[iChefia] || '').trim() : '',
+                funcao: iFuncao !== -1 ? String(cols[iFuncao] || '').trim() : '',
+                superior: iSup !== -1 ? String(cols[iSup] || '').trim() : ''
+              });
+            }
+
+            if (!novosSetores.length) return showToast('Nenhum setor válido encontrado.', 'err');
+
+            if (!dbCloud) {
+              state.data.setores = novosSetores.map((s, idx) => ({ id: 'set_xls_' + idx, ...s }));
+              renderApp();
+              showToast(`${novosSetores.length} setores importados da planilha!`);
+            } else {
+              for (const s of novosSetores) await addDoc(colRef('setores'), s);
+              showToast(`${novosSetores.length} setores importados na nuvem!`);
+            }
+          } else {
+            const iSiape = idxOf(['siape', 'matricula']);
+            const iNome = idxOf(['nome', 'servidor']);
+            const iLot = idxOf(['lotacao', 'campus', 'unidade']);
+            const iSetor = idxOf(['setor', 'exercicio', 'departamento']);
+            const iChefia = idxOf(['chefia', 'chefe', 'gestor', 'titular', 'responsavel']);
+
+            if (iNome === -1) return showToast('Coluna "Nome" não encontrada na planilha.', 'err');
+
+            const novos = [];
+            const setoresMap = new Map();
+            state.data.setores.forEach(st => setoresMap.set(norm(st.setor), st));
+
+            for (let i = 1; i < rows.length; i++) {
+              const cols = rows[i];
+              const nome = String(cols[iNome] || '').trim();
+              if (!nome) continue;
+              const setor = iSetor !== -1 ? String(cols[iSetor] || '').trim() : '';
+              const chefia = iChefia !== -1 ? String(cols[iChefia] || '').trim() : '';
+              novos.push({
+                siape: iSiape !== -1 ? String(cols[iSiape] || '').trim() : '',
+                nome,
+                lotacao: iLot !== -1 ? String(cols[iLot] || '').trim() : '',
+                setor,
+                chefia
+              });
+
+              if (setor && !setoresMap.has(norm(setor))) {
+                setoresMap.set(norm(setor), { setor, chefia, funcao: '', superior: '' });
+              } else if (setor && chefia && !setoresMap.get(norm(setor)).chefia) {
+                setoresMap.get(norm(setor)).chefia = chefia;
+              }
+            }
+
+            if (!novos.length) return showToast('Nenhum servidor válido encontrado.', 'err');
+
+            const todosSetores = Array.from(setoresMap.values());
+            if (!dbCloud) {
+              state.data.servidores = novos.map((s, idx) => ({ id: 'xls_' + idx, ...s }));
+              state.data.setores = todosSetores.map((s, idx) => ({ id: s.id || ('set_xls_' + idx), ...s }));
+              state.activeSubTab = 'servidores';
+              renderApp();
+              showToast(`${novos.length} servidores e ${todosSetores.length} setores carregados!`);
+            } else {
+              for (const s of novos) await addDoc(colRef('servidores'), s);
+              for (const st of todosSetores) {
+                if (!st.id) await addDoc(colRef('setores'), st);
+              }
+              showToast(`${novos.length} servidores importados na nuvem!`);
+            }
+          }
+        } catch (err) {
+          showToast('Erro ao importar planilha: ' + err.message, 'err');
+        }
+        ev.target.value = '';
+      };
+      if (isExcel) reader.readAsArrayBuffer(file);
+      else reader.readAsText(file, 'UTF-8');
+    };
+
+    window.openPasteModal = () => {
+      document.getElementById('pasteTextarea').value = '';
+      document.getElementById('pasteModal').classList.remove('hidden');
+      document.getElementById('pasteModal').classList.add('flex');
+    };
+
+    window.closePasteModal = () => {
+      document.getElementById('pasteModal').classList.add('hidden');
+      document.getElementById('pasteModal').classList.remove('flex');
+    };
+
+    window.processPasteData = async () => {
+      const raw = document.getElementById('pasteTextarea').value.trim();
+      if (!raw) return showToast('Cole os dados do Excel antes de importar.', 'err');
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) return showToast('Cole pelo menos o cabeçalho e uma linha de dados.', 'err');
+
+      const sep = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
+      const rows = lines.map(l => parseCsvLine(l, sep));
+      const headers = rows[0].map(h => norm(h));
+      const idxOf = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+
+      const iSiape = idxOf(['siape', 'matricula']);
+      const iNome = idxOf(['nome', 'servidor']);
+      const iLot = idxOf(['lotacao', 'campus', 'unidade']);
+      const iSetor = idxOf(['setor', 'exercicio', 'departamento']);
+      const iChefia = idxOf(['chefia', 'chefe', 'gestor', 'titular', 'responsavel']);
+
+      if (iNome === -1) return showToast('Coluna "Nome" não encontrada no cabeçalho.', 'err');
+
+      const novos = [];
+      const setoresMap = new Map();
+      state.data.setores.forEach(st => setoresMap.set(norm(st.setor), st));
+
+      for (let i = 1; i < rows.length; i++) {
+        const cols = rows[i];
+        const nome = String(cols[iNome] || '').trim();
+        if (!nome) continue;
+        const setor = iSetor !== -1 ? String(cols[iSetor] || '').trim() : '';
+        const chefia = iChefia !== -1 ? String(cols[iChefia] || '').trim() : '';
+        novos.push({
+          siape: iSiape !== -1 ? String(cols[iSiape] || '').trim() : '',
+          nome,
+          lotacao: iLot !== -1 ? String(cols[iLot] || '').trim() : '',
+          setor,
+          chefia
+        });
+        if (setor && !setoresMap.has(norm(setor))) {
+          setoresMap.set(norm(setor), { setor, chefia, funcao: '', superior: '' });
+        } else if (setor && chefia && !setoresMap.get(norm(setor)).chefia) {
+          setoresMap.get(norm(setor)).chefia = chefia;
+        }
+      }
+
+      if (!novos.length) return showToast('Nenhum servidor válido encontrado.', 'err');
+
+      const todosSetores = Array.from(setoresMap.values());
+      if (!dbCloud) {
+        state.data.servidores = novos.map((s, idx) => ({ id: 'paste_' + idx, ...s }));
+        state.data.setores = todosSetores.map((s, idx) => ({ id: s.id || ('set_paste_' + idx), ...s }));
+        state.activeSubTab = 'servidores';
+        closePasteModal();
+        renderApp();
+        showToast(`${novos.length} servidores e ${todosSetores.length} setores importados!`);
+      } else {
+        for (const s of novos) await addDoc(colRef('servidores'), s);
+        for (const st of todosSetores) {
+          if (!st.id) await addDoc(colRef('setores'), st);
+        }
+        closePasteModal();
+        showToast(`${novos.length} servidores importados na nuvem!`);
+      }
+    };
+
+    // =========================================================================
+    // INICIALIZAÇÃO DE SESSÃO
+    // =========================================================================
+    if (auth && dbCloud) {
+      onAuthStateChanged(auth, async (user) => {
+        hideLoading();
+        if (user) {
+          state.user = user;
+          await ensureUserProfile(user);
+          updateHeaderProfile();
+          document.getElementById('authScreen').classList.add('hidden');
+          document.getElementById('appShell').classList.remove('hidden');
+          startListeners();
+        } else {
+          document.getElementById('appShell').classList.add('hidden');
+          document.getElementById('authScreen').classList.remove('hidden');
+        }
+        if (window.lucide) lucide.createIcons();
+      });
+
+      // Autenticação automática para liberar o uso colaborativo imediato
+      (async () => {
+        try {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+        } catch (err) {
+          console.error('Erro na autenticação inicial:', err);
+          showAuthFallback();
+        }
+      })();
+    } else {
+      window.enterLocalMode();
+    }
+  </script>
+</body>
+</html>
